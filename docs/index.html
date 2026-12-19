@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRE Distress Radar — Nationwide Large-Property Foreclosure Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo-mark">CR</div>
+      <div>
+        <h1>CRE Distress Radar</h1>
+        <p class="subtitle">Nationwide Trophy &amp; $10M+ Commercial Foreclosure Intelligence (SEC EDGAR CMBS + Distress Wire)</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button id="watchlistQuickBtn" class="btn-ghost" title="View starred properties">
+        ★ Watchlist <span id="watchlistCount" class="pill-count">0</span>
+      </button>
+      <div class="status-pill" id="updatedPill">
+        <span class="dot"></span>
+        <span id="updatedText">Loading...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Strip -->
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Distressed Debt</span>
+        <span class="kpi-value mono" id="kpiDebt">—</span>
+        <span class="kpi-sub" id="kpiDebtSub">Active CMBS loans ≥ $10M</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Properties Tracked</span>
+        <span class="kpi-value mono" id="kpiProps">—</span>
+        <span class="kpi-sub" id="kpiPropsSub">Rolling 45-day registry</span>
+      </div>
+      <div class="kpi-card kpi-danger">
+        <span class="kpi-label">Foreclosure / REO / BK</span>
+        <span class="kpi-value mono" id="kpiCritical">—</span>
+        <span class="kpi-sub">Highest severity tier</span>
+      </div>
+      <div class="kpi-card kpi-warn">
+        <span class="kpi-label">Avg Appraisal Haircut</span>
+        <span class="kpi-value mono" id="kpiHaircut">—</span>
+        <span class="kpi-sub">Securitization vs. latest valuation</span>
+      </div>
+      <div class="kpi-card kpi-accent clickable" id="kpiChangesCard" title="Jump to New Changes tab">
+        <span class="kpi-label">New Changes Today</span>
+        <span class="kpi-value mono" id="kpiChanges">—</span>
+        <span class="kpi-sub">Click to inspect daily diff →</span>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="changes" role="tab">
+        New Changes <span class="tab-badge" id="changesBadge">0</span>
+      </button>
+      <button class="tab" data-tab="map" role="tab">
+        Interactive Map
+      </button>
+      <button class="tab" data-tab="properties" role="tab">
+        All Properties <span class="tab-badge muted" id="propsBadge">0</span>
+      </button>
+      <button class="tab" data-tab="news" role="tab">
+        Distress Wire <span class="tab-badge muted" id="newsBadge">0</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: NEW CHANGES -->
+    <section class="tab-panel active" id="panel-changes">
+      <div class="toolbar">
+        <div class="filter-pills" id="changeTypePills">
+          <button class="pill active" data-type="all">All Changes</button>
+          <button class="pill" data-type="new_property">New Properties</button>
+          <button class="pill" data-type="status_escalation">Escalations</button>
+          <button class="pill" data-type="valuation_cut">Valuation Cuts</button>
+          <button class="pill" data-type="special_servicing">Special Servicing</button>
+          <button class="pill" data-type="new_headline">New Headlines</button>
+        </div>
+        <div class="toolbar-right">
+          <input type="search" id="changeSearch" class="input" placeholder="Filter changes by name, city, state..." />
+        </div>
+      </div>
+      <div id="changesContainer" class="changes-list"></div>
+    </section>
+
+    <!-- TAB 2: INTERACTIVE MAP -->
+    <section class="tab-panel" id="panel-map">
+      <div class="toolbar">
+        <div class="filters-row">
+          <select id="mapTypeFilter" class="select">
+            <option value="all">All Property Types</option>
+          </select>
+          <select id="mapStageFilter" class="select">
+            <option value="all">All Distress Stages</option>
+            <option value="critical">Foreclosure / REO / Bankruptcy</option>
+            <option value="high">90+ Days / Special Servicing</option>
+            <option value="watch">30-60d / Appraisal Watch</option>
+          </select>
+          <select id="mapMinLoanFilter" class="select">
+            <option value="0">Any Loan Size ($10M+)</option>
+            <option value="25000000">$25M+ Only</option>
+            <option value="50000000">$50M+ Only</option>
+            <option value="100000000">$100M+ Trophy Only</option>
+          </select>
+          <label class="checkbox-label">
+            <input type="checkbox" id="mapShowNews" checked />
+            Show News Wire Pins
+          </label>
+        </div>
+        <div class="toolbar-right">
+          <span class="meta-text" id="mapCountLabel">0 markers shown</span>
+        </div>
+      </div>
+      <div class="map-wrapper">
+        <div id="map"></div>
+        <div class="map-legend">
+          <span><i class="swatch red"></i> Foreclosure / REO / BK</span>
+          <span><i class="swatch amber"></i> 90+ Days / Special Servicing</span>
+          <span><i class="swatch cyan"></i> 30-60d / Watchlist</span>
+          <span><i class="swatch purple"></i> News Wire Alert</span>
+          <span class="legend-note">Circle size = Loan Balance</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ALL PROPERTIES -->
+    <section class="tab-panel" id="panel-properties">
+      <div class="toolbar">
+        <div class="filters-row">
+          <input type="search" id="propSearch" class="input wide" placeholder="Search building, city, state, tenant, trust..." />
+          <select id="propTypeFilter" class="select">
+            <option value="all">All Types</option>
+          </select>
+          <select id="propStageFilter" class="select">
+            <option value="all">All Stages</option>
+          </select>
+          <select id="propMinLoanFilter" class="select">
+            <option value="0">$10M+</option>
+            <option value="25000000">$25M+</option>
+            <option value="50000000">$50M+</option>
+            <option value="100000000">$100M+</option>
+          </select>
+          <label class="checkbox-label">
+            <input type="checkbox" id="propWatchlistOnly" />
+            ★ Watchlist Only
+          </label>
+        </div>
+        <div class="toolbar-right">
+          <span class="meta-text" id="propCountLabel">0 properties</span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:36px">★</th>
+              <th class="sortable" data-sort="name">Property</th>
+              <th class="sortable" data-sort="property_type">Type</th>
+              <th class="sortable" data-sort="state">Location</th>
+              <th class="sortable" data-sort="severity">Distress Stage</th>
+              <th class="sortable num" data-sort="loan_balance">Loan Balance</th>
+              <th class="sortable num" data-sort="haircut_pct">Appraisal Haircut</th>
+              <th class="sortable num" data-sort="dscr">DSCR / Occ</th>
+              <th class="sortable" data-sort="report_date">Updated</th>
+            </tr>
+          </thead>
+          <tbody id="propertiesTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: DISTRESS WIRE (NEWS) -->
+    <section class="tab-panel" id="panel-news">
+      <div class="toolbar">
+        <div class="filter-pills" id="newsStagePills">
+          <button class="pill active" data-stage="all">All Wire</button>
+          <button class="pill" data-stage="Foreclosure">Foreclosure</button>
+          <button class="pill" data-stage="Special Servicing">Special Servicing</button>
+          <button class="pill" data-stage="Receivership">Receivership</button>
+          <button class="pill" data-stage="UCC / Mezzanine">UCC / Mezz</button>
+          <button class="pill" data-stage="Bankruptcy">Bankruptcy</button>
+          <button class="pill" data-stage="Deed-in-Lieu">Deed-in-Lieu</button>
+        </div>
+        <div class="toolbar-right">
+          <input type="search" id="newsSearch" class="input" placeholder="Search headlines, towers, cities..." />
+        </div>
+      </div>
+      <div id="newsContainer" class="news-grid"></div>
+    </section>
+  </main>
+
+  <!-- Slide-Over Property Detail Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="propertyDrawer" class="drawer hidden" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-badges" id="drawerBadges"></div>
+        <h2 id="drawerTitle">Property Name</h2>
+        <p id="drawerAddress" class="drawer-sub"></p>
+      </div>
+      <div class="drawer-actions">
+        <button id="drawerStarBtn" class="btn-ghost">★ Watch</button>
+        <button id="drawerCloseBtn" class="btn-icon" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </aside>
+
+  <footer class="footer">
+    <span>Data sourced automatically daily via GitHub Actions from SEC EDGAR Form ABS-EE (CMBS XML) &amp; CRE Distress News RSS.</span>
+    <span>Click ★ on any property to save it to your browser Watchlist.</span>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
