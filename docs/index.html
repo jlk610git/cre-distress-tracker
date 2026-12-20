@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
   <header class="topbar">
@@ -31,6 +31,24 @@
   </header>
 
   <main class="container">
+    <!-- Daily Executive Summary Digest (LLM / Analyst Brief) -->
+    <section class="digest-card" id="digestCard">
+      <div class="digest-header">
+        <div class="digest-title-row">
+          <span class="badge badge-cyan">DAILY DIGEST</span>
+          <h2 id="digestHeadline">Loading daily intelligence brief...</h2>
+        </div>
+        <div class="digest-meta-row">
+          <span class="meta-text" id="digestEngine"></span>
+          <button id="digestToggleBtn" class="btn-ghost" style="padding:4px 10px;font-size:11px">Hide</button>
+        </div>
+      </div>
+      <div id="digestBody" class="digest-body">
+        <ul id="digestBullets" class="digest-bullets"></ul>
+        <div id="digestAction" class="digest-action"></div>
+      </div>
+    </section>
+
     <!-- 6-Card Institutional KPI Strip -->
     <section class="kpi-grid six" id="kpiGrid">
       <div class="kpi-card">
@@ -84,6 +102,9 @@
       </button>
       <button class="tab" data-tab="tickers" role="tab">
         Public Tickers <span class="tab-badge muted" id="tickersBadge">0</span>
+      </button>
+      <button class="tab" data-tab="banks" role="tab">
+        Banks &amp; Macro <span class="tab-badge muted" id="banksBadge">0</span>
       </button>
       <button class="tab" data-tab="news" role="tab">
         Wire &amp; Auctions <span class="tab-badge muted" id="newsBadge">0</span>
@@ -312,7 +333,41 @@
       <div id="tickersGrid" class="tickers-grid"></div>
     </section>
 
-    <!-- TAB 7: DISTRESS WIRE & AUCTIONS -->
+    <!-- TAB 7: FDIC BANKS & LIVE MACRO -->
+    <section class="tab-panel" id="panel-banks">
+      <div class="macro-grid" id="macroGrid"></div>
+      <div class="toolbar" style="margin-top:18px">
+        <div class="filters-row">
+          <input type="search" id="bankSearch" class="input wide" placeholder="Search bank name, city, state..." />
+          <label class="checkbox-label">
+            <input type="checkbox" id="bankOver300Only" />
+            CRE/Equity ≥ 300% Only (Regulatory Flag)
+          </label>
+        </div>
+        <div class="toolbar-right">
+          <span class="meta-text" id="bankCountLabel">0 banks</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Bank &amp; Location</th>
+              <th class="num">Total Assets</th>
+              <th class="num">Total CRE Loans</th>
+              <th class="num">CRE / Equity</th>
+              <th class="num">Foreclosed ORE</th>
+              <th class="num">Noncurrent %</th>
+              <th>CRE Stress</th>
+              <th>FDIC</th>
+            </tr>
+          </thead>
+          <tbody id="banksTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 8: DISTRESS WIRE & AUCTIONS -->
     <section class="tab-panel" id="panel-news">
       <div class="toolbar">
         <div class="filter-pills" id="newsStagePills">
@@ -355,6 +410,6 @@
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

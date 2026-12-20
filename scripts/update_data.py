@@ -26,7 +26,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from cre_tracker.diff_engine import compute_daily_changes, merge_changelog
+from cre_tracker.digest_llm import generate_daily_digest
 from cre_tracker.edgar_cmbs import fetch_cmbs_bundle
+from cre_tracker.fdic_macro import fetch_fdic_stressed_cre_banks, fetch_macro_indicators
 from cre_tracker.geocoder import Geocoder
 from cre_tracker.news_wire import fetch_cre_news_wire
 from cre_tracker.public_tickers import fetch_public_cre_tickers
@@ -180,8 +182,8 @@ def _build_kpis(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Update Nationwide CRE Distress & Alpha Terminal data.")
-    parser.add_argument("--max-trusts", type=int, default=250, help="Max CMBS trusts to scan per run")
-    parser.add_argument("--lookback-days", type=int, default=25, help="SEC daily-index trading days to scan")
+    parser.add_argument("--max-trusts", type=int, default=800, help="Max CMBS trusts to scan per run")
+    parser.add_argument("--lookback-days", type=int, default=30, help="SEC daily-index trading days to scan")
     parser.add_argument(
         "--min-balance",
         type=float,
@@ -203,6 +205,11 @@ def main() -> int:
     history_dir.mkdir(parents=True, exist_ok=True)
     docs_data_dir.mkdir(parents=True, exist_ok=True)
 
+    print("Fetching live FRED Macro rates (10Y Treasury, Fed Funds, HY Spread)...")
+    macro = fetch_macro_indicators()
+    live_refi_rate = macro.get("implied_cre_refi_rate", 6.75)
+    print(f"  Macro: 10Y={(macro.get('ten_year_treasury') or {}).get('value')}% | Implied CRE Refi Rate={live_refi_rate}%")
+
     print(
         f"[{updated_iso}] Scanning SEC EDGAR Form ABS-EE "
         f"(max {args.max_trusts} trusts, {args.lookback_days} trading days, min ${args.min_balance/1e6:.0f}M)..."
@@ -213,10 +220,15 @@ def main() -> int:
         cache_path=data_dir / "parsed_filings.json",
         lookback_days=args.lookback_days,
         ignore_cache=args.ignore_cache,
+        refi_rate=live_refi_rate,
     )
     print(f"  CMBS meta: {cmbs_meta}")
 
-    print("Fetching Public CRE Tickers (24 REITs / mREITs / CRE Banks)...")
+    print("Fetching FDIC Troubled CRE Banks (Call Reports API)...")
+    fdic_banks, fdic_meta = fetch_fdic_stressed_cre_banks(limit=80)
+    print(f"  FDIC meta: {fdic_meta}")
+
+    print("Fetching Public CRE Tickers (24 REITs / mREITs / CRE Banks + 8-K Snippets)...")
     public_tickers, ticker_meta = fetch_public_cre_tickers(lookback_days=90)
     print(f"  Tickers meta: {ticker_meta}")
 
@@ -301,12 +313,26 @@ def main() -> int:
         today_changes=today_changes,
     )
 
+    print("Generating Daily Executive Summary Digest...")
+    daily_digest = generate_daily_digest(
+        run_date=today,
+        kpis=kpis,
+        today_changes=today_changes,
+        properties=merged_props,
+        maturity_wall=merged_mat,
+        fdic_banks=fdic_banks,
+        macro=macro,
+    )
+
     latest_payload = {
         "updated_at": updated_iso,
         "run_date": today,
+        "daily_digest": daily_digest,
+        "macro": macro,
         "kpis": kpis,
         "meta": {
             "cmbs": cmbs_meta,
+            "fdic": fdic_meta,
             "tickers": ticker_meta,
             "news": news_meta,
             "min_balance": args.min_balance,
@@ -316,6 +342,7 @@ def main() -> int:
         "realized_losses": merged_losses,
         "clearing_benchmarks": clearing_benchmarks,
         "tenant_cliffs": merged_cliffs,
+        "fdic_banks": fdic_banks,
         "public_tickers": public_tickers,
         "news": news_items,
     }

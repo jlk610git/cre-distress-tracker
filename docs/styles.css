@@ -449,6 +449,73 @@ body {
 .filing-row:hover { border-color: var(--accent); }
 .filing-row.alert-row { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.08); }
 .filing-items { color: var(--text-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.ticker-snippet {
+  font-size: 12px;
+  color: #cbd5e1;
+  background: rgba(56, 189, 248, 0.06);
+  border-left: 2px solid var(--accent);
+  padding: 7px 10px;
+  border-radius: 4px;
+  line-height: 1.45;
+}
+
+/* Daily Executive Summary Digest Banner */
+.digest-card {
+  background: linear-gradient(135deg, rgba(17, 24, 39, 0.98), rgba(22, 32, 51, 0.96));
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 18px;
+}
+.digest-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.digest-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.digest-title-row h2 { font-size: 15px; font-weight: 700; color: var(--text); }
+.digest-meta-row { display: flex; align-items: center; gap: 10px; }
+.digest-body { margin-top: 12px; }
+.digest-bullets {
+  list-style: disc;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+.digest-action {
+  margin-top: 12px;
+  padding: 9px 12px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: #a7f3d0;
+}
+
+/* Macro Grid */
+.macro-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+@media (max-width: 900px) {
+  .macro-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.macro-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.macro-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 600; }
+.macro-val { font-size: 24px; font-weight: 700; color: var(--text); margin-top: 4px; }
+.macro-sub { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
 
 /* Leaflet Dark Popup */
 .leaflet-popup-content-wrapper {

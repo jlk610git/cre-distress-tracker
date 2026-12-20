@@ -418,6 +418,7 @@ def parse_cmbs_filing(
     filing: dict[str, str],
     min_balance: float = 2_000_000.0,
     min_maturity_balance: float = 5_000_000.0,
+    refi_rate: float = 6.75,
 ) -> dict[str, list[dict[str, Any]]]:
     """Fetch a filing's EX-102 XML and extract distressed, maturity wall, realized loss, and tenant cliff records."""
     empty = {"distressed": [], "maturity_wall": [], "realized_losses": [], "tenant_cliffs": []}
@@ -672,6 +673,7 @@ def parse_cmbs_filing(
                 months_to_mat=months_to_mat,
                 prop_type=prop_type,
                 tenant_cliff=tenant_cliff_flag,
+                refi_rate=refi_rate,
             )
             # Only surface loans with meaningful refi stress (>= 30)
             if stress_score >= 30:
@@ -737,11 +739,12 @@ def _dedupe_by_id(items: list[dict[str, Any]], sum_balance: bool = True) -> list
 
 
 def fetch_cmbs_bundle(
-    max_trusts: int = 250,
+    max_trusts: int = 800,
     min_balance: float = 2_000_000.0,
     cache_path: Path | None = None,
-    lookback_days: int = 25,
+    lookback_days: int = 30,
     ignore_cache: bool = False,
+    refi_rate: float = 6.75,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
     """Discover and parse CMBS filings into all 4 datasets."""
     filings = discover_recent_cmbs_filings(
@@ -767,7 +770,7 @@ def fetch_cmbs_bundle(
 
     def _worker(filing: dict[str, str]) -> tuple[dict[str, str], dict[str, list[dict[str, Any]]]]:
         time.sleep(0.12)
-        return filing, parse_cmbs_filing(filing, min_balance=min_balance)
+        return filing, parse_cmbs_filing(filing, min_balance=min_balance, refi_rate=refi_rate)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = [pool.submit(_worker, f) for f in to_fetch]

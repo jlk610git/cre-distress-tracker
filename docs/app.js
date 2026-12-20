@@ -102,6 +102,7 @@ async function init() {
     return;
   }
 
+  renderDigest();
   renderHeaderAndKpis();
   populateFilterDropdowns();
   renderChanges();
@@ -109,7 +110,21 @@ async function init() {
   renderMaturityTab();
   renderLossesTab();
   renderTickersTab();
+  renderBanksTab();
   renderNews();
+}
+
+function renderDigest() {
+  const d = state.latest?.daily_digest;
+  if (!d) return;
+  document.getElementById('digestHeadline').textContent = d.headline || 'Daily CRE Distress Brief';
+  document.getElementById('digestEngine').textContent = d.engine || '';
+  document.getElementById('digestBullets').innerHTML = (d.bullets || [])
+    .map((b) => `<li>${escapeHtml(b)}</li>`)
+    .join('');
+  document.getElementById('digestAction').innerHTML = d.actionable_watch
+    ? `<strong>Actionable Watch:</strong> ${escapeHtml(d.actionable_watch)}`
+    : '';
 }
 
 function renderHeaderAndKpis() {
@@ -136,6 +151,7 @@ function renderHeaderAndKpis() {
   document.getElementById('maturityBadge').textContent = (kpis.maturity_wall_count ?? 0) + (kpis.tenant_cliffs_count ?? 0);
   document.getElementById('lossesBadge').textContent = kpis.realized_losses_count ?? 0;
   document.getElementById('tickersBadge').textContent = (state.latest.public_tickers || []).length;
+  document.getElementById('banksBadge').textContent = (state.latest.fdic_banks || []).length;
   document.getElementById('newsBadge').textContent = kpis.news_count;
 }
 
@@ -621,6 +637,7 @@ function renderTickersTab() {
             </div>
             <span class="badge badge-muted">${escapeHtml(t.sector)}</span>
           </div>
+          ${t.latest_snippet ? `<div class="ticker-snippet">"${escapeHtml(t.latest_snippet)}"</div>` : ''}
           <div class="filing-list">${filingsHtml || '<span class="meta-text">No 8-K/10-Q/10-K in last 90 days</span>'}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px">
             <span class="meta-text mono">CIK ${escapeHtml(t.cik)}</span>
@@ -632,7 +649,86 @@ function renderTickersTab() {
     .join('');
 }
 
-/* ---------- TAB 7: DISTRESS WIRE & AUCTIONS ---------- */
+/* ---------- TAB 7: FDIC BANKS & LIVE MACRO ---------- */
+function renderBanksTab() {
+  if (!state.latest) return;
+  const macro = state.latest.macro || {};
+  const t10 = macro.ten_year_treasury;
+  const dff = macro.fed_funds;
+  const hy = macro.hy_credit_spread;
+  const refi = macro.implied_cre_refi_rate;
+
+  document.getElementById('macroGrid').innerHTML = `
+    <div class="macro-card">
+      <div class="macro-label">10-Year US Treasury (FRED)</div>
+      <div class="macro-val mono">${t10 ? t10.value + '%' : '—'}</div>
+      <div class="macro-sub">${t10 ? `As of ${t10.date} (${t10.change >= 0 ? '+' : ''}${t10.change}%)` : 'Live rate'}</div>
+    </div>
+    <div class="macro-card" style="border-top:2px solid var(--amber)">
+      <div class="macro-label">Implied CRE Refi Rate</div>
+      <div class="macro-val mono" style="color:#fbbf24">${refi ? refi + '%' : '—'}</div>
+      <div class="macro-sub">10Y Treasury + 225 bps (drives Maturity Wall)</div>
+    </div>
+    <div class="macro-card">
+      <div class="macro-label">Fed Funds Effective Rate</div>
+      <div class="macro-val mono">${dff ? dff.value + '%' : '—'}</div>
+      <div class="macro-sub">${dff ? `As of ${dff.date}` : 'FRED DFF'}</div>
+    </div>
+    <div class="macro-card">
+      <div class="macro-label">High-Yield Credit Spread (OAS)</div>
+      <div class="macro-val mono">${hy ? hy.value + '%' : '—'}</div>
+      <div class="macro-sub">${hy ? `As of ${hy.date}` : 'FRED BAMLH0A0HYM2'}</div>
+    </div>
+  `;
+
+  const q = (document.getElementById('bankSearch').value || '').trim().toLowerCase();
+  const over300 = document.getElementById('bankOver300Only').checked;
+  const rows = (state.latest.fdic_banks || []).filter((b) => {
+    if (over300 && (b.cre_to_equity_pct || 0) < 300) return false;
+    if (q && !`${b.name} ${b.city} ${b.state}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById('bankCountLabel').textContent = `${rows.length} stressed US banks (FDIC Call Reports)`;
+  const tbody = document.getElementById('banksTbody');
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:36px;color:var(--text-muted)">No FDIC banks match your filter.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows
+    .map((b) => {
+      const s = b.stress_score || 0;
+      const barColor = s >= 70 ? '#ef4444' : s >= 45 ? '#f59e0b' : '#38bdf8';
+      const creBadge =
+        b.cre_to_equity_pct >= 300
+          ? `<span class="badge badge-red mono">${b.cre_to_equity_pct}%</span>`
+          : `<span class="mono">${b.cre_to_equity_pct}%</span>`;
+      return `
+        <tr>
+          <td>
+            <div class="prop-name">${escapeHtml(b.name)}</div>
+            <div class="prop-addr">${escapeHtml(b.city)}, ${escapeHtml(b.state)} · Qtr: ${escapeHtml(b.report_date)}</div>
+          </td>
+          <td class="num mono">${fmtMoney(b.assets)}</td>
+          <td class="num mono" style="font-weight:600">${fmtMoney(b.total_cre)}</td>
+          <td class="num">${creBadge}</td>
+          <td class="num mono" style="color:${b.ore_amount >= 25e6 ? '#f87171' : 'var(--text)'};font-weight:600">${fmtMoney(b.ore_amount)}</td>
+          <td class="num mono">${b.noncurrent_ratio_pct}%</td>
+          <td>
+            <div class="stress-wrap">
+              <div class="stress-bar"><div class="stress-fill" style="width:${s}%;background:${barColor}"></div></div>
+              <span class="mono" style="font-size:12px;font-weight:600">${s}</span>
+            </div>
+          </td>
+          <td><a class="link-btn" href="${escapeHtml(b.fdic_url)}" target="_blank" rel="noopener">FDIC ↗</a></td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+/* ---------- TAB 8: DISTRESS WIRE & AUCTIONS ---------- */
 function renderNews() {
   const container = document.getElementById('newsContainer');
   const items = state.latest?.news || [];
@@ -844,6 +940,18 @@ function bindEvents() {
     });
   });
   document.getElementById('tickerSearch').addEventListener('input', renderTickersTab);
+
+  // Digest toggle
+  document.getElementById('digestToggleBtn').addEventListener('click', () => {
+    const body = document.getElementById('digestBody');
+    const btn = document.getElementById('digestToggleBtn');
+    const hidden = body.classList.toggle('hidden');
+    btn.textContent = hidden ? 'Show' : 'Hide';
+  });
+
+  // FDIC Banks filters
+  document.getElementById('bankSearch').addEventListener('input', renderBanksTab);
+  document.getElementById('bankOver300Only').addEventListener('change', renderBanksTab);
 
   // News filters
   document.querySelectorAll('#newsStagePills .pill').forEach((p) => {

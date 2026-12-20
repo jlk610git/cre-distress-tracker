@@ -6,8 +6,10 @@ for 24 publicly traded CRE-exposed tickers and flags distress-related events.
 
 from __future__ import annotations
 
+import html
 import json
 import os
+import re
 import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -67,6 +69,45 @@ ITEM_DESCRIPTIONS = {
 }
 
 ALERT_ITEMS = {"2.04", "2.05", "2.06", "1.02", "4.02"}
+
+DISTRESS_SNIPPET_PATTERNS = (
+    "impairment",
+    "non-accrual",
+    "nonaccrual",
+    "foreclosure",
+    "deed-in-lieu",
+    "deed in lieu",
+    "special servicing",
+    "receivership",
+    "credit loss",
+    "cecl",
+    "write-down",
+    "default",
+    "dividend",
+)
+
+
+def _extract_8k_snippet(filing_url: str) -> str:
+    """Fetch an 8-K primary document and extract the most relevant distress/credit sentence."""
+    try:
+        req = urllib.request.Request(filing_url, headers=SEC_HEADERS)
+        with urllib.request.urlopen(req, timeout=12) as r:
+            raw = r.read(160_000).decode("utf-8", errors="replace")
+        # Strip HTML tags & scripts/styles
+        text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw, flags=re.IGNORECASE | re.DOTALL)
+        text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+        text = re.sub(r"\s+", " ", text).strip()
+        # Split into sentences and find first matching a distress/credit keyword
+        for sent in re.split(r"(?<=[.!?])\s+", text):
+            s_clean = sent.strip()
+            if len(s_clean) < 40 or len(s_clean) > 320:
+                continue
+            low = s_clean.lower()
+            if any(k in low for k in DISTRESS_SNIPPET_PATTERNS):
+                return s_clean[:240]
+    except Exception:
+        pass
+    return ""
 
 
 def fetch_public_cre_tickers(lookback_days: int = 90) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -131,6 +172,14 @@ def fetch_public_cre_tickers(lookback_days: int = 90) -> tuple[list[dict[str, An
             alert_count += 1
 
         latest_filing = recent_filings[0] if recent_filings else None
+        # Auto-extract an 8-K distress/credit snippet from the most recent 8-K filing
+        snippet = ""
+        for rf in recent_filings:
+            if rf["form"].startswith("8-K"):
+                snippet = _extract_8k_snippet(rf["url"])
+                if snippet:
+                    break
+
         results.append(
             {
                 "ticker": entry["ticker"],
@@ -141,6 +190,7 @@ def fetch_public_cre_tickers(lookback_days: int = 90) -> tuple[list[dict[str, An
                 "latest_filing_date": latest_filing["date"] if latest_filing else "",
                 "latest_form": latest_filing["form"] if latest_filing else "",
                 "latest_items": latest_filing["items"] if latest_filing else [],
+                "latest_snippet": snippet,
                 "latest_url": latest_filing["url"] if latest_filing else f"https://www.sec.gov/edgar/browse/?CIK={cik}",
                 "edgar_page": f"https://www.sec.gov/edgar/browse/?CIK={cik}",
                 "recent_filings": recent_filings,
