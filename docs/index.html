@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <header class="topbar">
@@ -181,11 +181,20 @@
       <div class="toolbar">
         <div class="filters-row">
           <input type="search" id="propSearch" class="input wide" placeholder="Search building, city, state, tenant, trust..." />
+          <select id="propVerdictFilter" class="select">
+            <option value="all">All Verdicts</option>
+            <option value="PURSUE">PURSUE Only</option>
+            <option value="WATCH">WATCH Only</option>
+            <option value="PASS">PASS Only</option>
+          </select>
           <select id="propTypeFilter" class="select">
             <option value="all">All Types</option>
           </select>
           <select id="propStageFilter" class="select">
             <option value="all">All Stages</option>
+          </select>
+          <select id="propServicerFilter" class="select">
+            <option value="all">All Servicers</option>
           </select>
           <select id="propLoanBandFilter" class="select">
             <option value="all">All ($2M+)</option>
@@ -195,13 +204,17 @@
             <option value="50m">$50M+</option>
             <option value="100m">$100M+</option>
           </select>
+          <button id="peachtreePresetBtn" class="btn-ghost" title="Hotels & Multifamily, $2M–$75M, PURSUE/WATCH">
+            Peachtree Box
+          </button>
           <label class="checkbox-label">
             <input type="checkbox" id="propWatchlistOnly" />
-            ★ Watchlist Only
+            ★ Watchlist
           </label>
         </div>
         <div class="toolbar-right">
           <span class="meta-text" id="propCountLabel">0 properties</span>
+          <button id="exportCsvBtn" class="btn-ghost" title="Export filtered deals to CSV">Export CSV ↓</button>
         </div>
       </div>
 
@@ -209,13 +222,14 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th style="width:36px">★</th>
+              <th style="width:34px">★</th>
+              <th class="sortable" data-sort="signal_score" style="width:110px">Signal / Call</th>
               <th class="sortable" data-sort="name">Property</th>
               <th class="sortable" data-sort="property_type">Type</th>
               <th class="sortable" data-sort="state">Location</th>
               <th class="sortable" data-sort="severity">Distress Stage</th>
               <th class="sortable num" data-sort="loan_balance">Loan Balance</th>
-              <th class="sortable num" data-sort="haircut_pct">Appraisal Haircut</th>
+              <th class="sortable num" data-sort="haircut_pct">Haircut / LTV</th>
               <th class="sortable num" data-sort="dscr">DSCR / Occ</th>
               <th class="sortable" data-sort="report_date">Updated</th>
             </tr>
@@ -410,6 +424,6 @@
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

@@ -517,6 +517,49 @@ body {
 .macro-val { font-size: 24px; font-weight: 700; color: var(--text); margin-top: 4px; }
 .macro-sub { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
 
+/* Deal Dossier, Clearing Band & Bid Calculator */
+.dossier-verdict-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.dossier-score { font-size: 22px; font-weight: 700; }
+.subprop-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.subprop-table th, .subprop-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.subprop-table th { color: var(--text-muted); font-size: 10px; text-transform: uppercase; background: var(--surface-2); }
+.subprop-table td.num, .subprop-table th.num { text-align: right; }
+
+.bid-box {
+  background: rgba(16, 185, 129, 0.06);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+}
+.bid-slider-row { display: flex; align-items: center; gap: 12px; margin: 8px 0 10px; }
+.bid-slider-row input[type="range"] { flex: 1; accent-color: var(--emerald); }
+.bid-outputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bid-out { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+.bid-out label { display: block; font-size: 10px; color: var(--text-dim); text-transform: uppercase; }
+.bid-out span { font-size: 13px; font-weight: 700; color: #6ee7b7; }
+.dossier-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+
 /* Leaflet Dark Popup */
 .leaflet-popup-content-wrapper {
   background: #111827 !important;
@@ -626,7 +669,7 @@ body {
   position: fixed;
   top: 0;
   right: 0;
-  width: min(520px, 95vw);
+  width: min(640px, 96vw);
   height: 100vh;
   background: var(--surface);
   border-left: 1px solid var(--border-light);

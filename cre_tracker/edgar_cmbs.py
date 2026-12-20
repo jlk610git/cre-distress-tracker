@@ -414,6 +414,66 @@ def _compute_refi_stress(
     return min(100, score), implied_dscr
 
 
+def _compute_signal_and_verdict(
+    severity: int,
+    haircut_pct: float | None,
+    implied_ltv: float | None,
+    prop_type: str,
+    loan_balance: float,
+    workout_code: str,
+    ss_date: str,
+    now_utc: datetime,
+) -> tuple[int, str]:
+    """Compute Distressed-Desk-style Conviction Signal (0-100) and PURSUE / WATCH / PASS verdict."""
+    score = 0
+    # 1. Stage / forced-sale urgency (up to 35 pts)
+    if severity >= 5:
+        score += 35
+    elif severity == 4:
+        score += 26
+    elif severity == 3:
+        score += 18
+    elif severity == 2:
+        score += 10
+    else:
+        score += 5
+
+    # 2. Active liquidation workout bonus (Note Sale, DPO, Foreclosure, REO)
+    if workout_code in ("2", "5", "6", "7", "10"):
+        score += 12
+
+    # 3. Valuation dislocation / underwater LTV (up to 25 pts)
+    if haircut_pct is not None:
+        if haircut_pct >= 45:
+            score += 18
+        elif haircut_pct >= 25:
+            score += 12
+        elif haircut_pct >= 10:
+            score += 6
+    if implied_ltv is not None and implied_ltv >= 105:
+        score += 10
+
+    # 4. Special servicing seasoning (aged >= 6 months = motivated servicer)
+    if ss_date:
+        m_ss = _months_until(ss_date, now_utc)
+        if m_ss is not None and m_ss <= -6.0:
+            score += 10
+        else:
+            score += 5
+
+    # 5. Asset class liquidity & actionable deal size ($2M-$75M)
+    if prop_type in ("Hotel / Lodging", "Multifamily", "Industrial", "Self Storage"):
+        score += 10
+    elif prop_type in ("Retail", "Mixed-Use"):
+        score += 6
+    if 2_000_000 <= loan_balance <= 75_000_000:
+        score += 8
+
+    score = min(100, score)
+    verdict = "PURSUE" if score >= 68 else ("WATCH" if score >= 45 else "PASS")
+    return score, verdict
+
+
 def parse_cmbs_filing(
     filing: dict[str, str],
     min_balance: float = 2_000_000.0,
@@ -614,6 +674,86 @@ def parse_cmbs_filing(
         if severity > 0:
             pay_label = PAYMENT_STATUS_MAP.get(pay_code, (pay_code or "Unknown", 0))[0]
             workout_label = WORKOUT_STRATEGY_MAP.get(workout_code, "")
+
+            # Build full sub-property portfolio list (for multi-property dossiers!)
+            sub_properties: list[dict[str, Any]] = []
+            total_keys = 0
+            total_recent_val = 0.0
+            total_orig_val = 0.0
+            for sp in props:
+                sp_name = _child_text(sp, "propertyName")
+                if not sp_name:
+                    continue
+                sp_status_code = _child_text(sp, "propertyStatusCode")
+                sp_keys = _parse_float(_child_text(sp, "unitsBedsRoomsNumber")) or _parse_float(
+                    _child_text(sp, "unitsBedsRoomsSecuritizationNumber")
+                )
+                sp_sqft = _parse_float(_child_text(sp, "netRentableSquareFeetNumber")) or _parse_float(
+                    _child_text(sp, "netRentableSquareFeetSecuritizationNumber")
+                )
+                sp_v_orig = _parse_float(_child_text(sp, "valuationSecuritizationAmount"))
+                sp_v_rec = _parse_float(_child_text(sp, "mostRecentValuationAmount"))
+                sp_v_date = _parse_date_mmddyyyy(_child_text(sp, "mostRecentValuationDate"))
+                sp_haircut = (
+                    round((1.0 - sp_v_rec / sp_v_orig) * 100.0, 1)
+                    if (sp_v_orig and sp_v_rec and sp_v_orig > 0)
+                    else None
+                )
+                sp_occ = _parse_float(_child_text(sp, "mostRecentPhysicalOccupancyPercentage")) or _parse_float(
+                    _child_text(sp, "physicalOccupancySecuritizationPercentage")
+                )
+                sp_occ_pct = round(sp_occ * 100.0, 1) if (sp_occ is not None and sp_occ <= 1.5) else sp_occ
+                sp_noi = _parse_float(_child_text(sp, "mostRecentNetOperatingIncomeAmount")) or _parse_float(
+                    _child_text(sp, "netOperatingIncomeSecuritizationAmount")
+                )
+                if sp_status_code != "4":  # Exclude partially released properties from active totals
+                    if sp_keys:
+                        total_keys += int(sp_keys)
+                    if sp_v_rec:
+                        total_recent_val += sp_v_rec
+                    if sp_v_orig:
+                        total_orig_val += sp_v_orig
+
+                sub_properties.append(
+                    {
+                        "name": sp_name,
+                        "address": _child_text(sp, "propertyAddress"),
+                        "city": _child_text(sp, "propertyCity"),
+                        "state": _child_text(sp, "propertyState").upper(),
+                        "zip": _child_text(sp, "propertyZip")[:5],
+                        "keys_units": int(sp_keys) if sp_keys else None,
+                        "sqft": int(sp_sqft) if sp_sqft else None,
+                        "year_built": _child_text(sp, "yearBuiltNumber"),
+                        "year_renovated": _child_text(sp, "yearLastRenovated"),
+                        "valuation_orig": round(sp_v_orig, 2) if sp_v_orig else None,
+                        "valuation_recent": round(sp_v_rec, 2) if sp_v_rec else None,
+                        "valuation_date": sp_v_date,
+                        "haircut_pct": sp_haircut,
+                        "occupancy_pct": sp_occ_pct,
+                        "noi": round(sp_noi, 2) if sp_noi else None,
+                        "status": PROPERTY_STATUS_MAP.get(sp_status_code, "Active"),
+                    }
+                )
+
+            agg_val_recent = round(total_recent_val, 2) if total_recent_val > 0 else (round(val_recent, 2) if val_recent else None)
+            agg_val_orig = round(total_orig_val, 2) if total_orig_val > 0 else (round(val_orig, 2) if val_orig else None)
+            agg_haircut = (
+                round((1.0 - agg_val_recent / agg_val_orig) * 100.0, 1)
+                if (agg_val_orig and agg_val_recent and agg_val_orig > 0)
+                else haircut_pct
+            )
+            implied_ltv = round((end_bal / agg_val_recent) * 100.0, 1) if (agg_val_recent and agg_val_recent > 0) else None
+            signal_score, verdict = _compute_signal_and_verdict(
+                severity=severity,
+                haircut_pct=agg_haircut,
+                implied_ltv=implied_ltv,
+                prop_type=prop_type,
+                loan_balance=end_bal,
+                workout_code=workout_code,
+                ss_date=ss_date,
+                now_utc=now_utc,
+            )
+
             distressed.append(
                 {
                     "id": prop_id,
@@ -626,17 +766,21 @@ def parse_cmbs_filing(
                     "property_type": prop_type,
                     "distress_stage": stage,
                     "severity": severity,
+                    "signal_score": signal_score,
+                    "verdict": verdict,
+                    "implied_ltv_pct": implied_ltv,
                     "loan_balance": round(end_bal, 2),
                     "original_balance": round(orig_bal, 2),
                     "coupon_pct": coupon_pct,
-                    "valuation_orig": round(val_orig, 2) if val_orig else None,
-                    "valuation_recent": round(val_recent, 2) if val_recent else None,
+                    "valuation_orig": agg_val_orig,
+                    "valuation_recent": agg_val_recent,
                     "valuation_date": val_date,
-                    "haircut_pct": haircut_pct,
+                    "haircut_pct": agg_haircut,
                     "ara": round(ara, 2) if ara else None,
                     "occupancy_pct": occ_pct,
                     "dscr": dscr,
                     "sqft": int(sqft) if sqft else None,
+                    "keys_units": total_keys if total_keys > 0 else None,
                     "year_built": year_built,
                     "largest_tenant": largest_tenant,
                     "largest_tenant_pct": lt_pct,
@@ -649,11 +793,16 @@ def parse_cmbs_filing(
                     "maturity_date": maturity_date,
                     "paid_through_date": paid_through,
                     "servicer": servicer,
+                    "originator": _child_text(asset, "originatorName"),
+                    "origination_date": _parse_date_mmddyyyy(_child_text(asset, "originationDate")),
                     "trust_name": filing["trust_name"],
+                    "cik": filing["cik"],
                     "asset_number": asset_num,
+                    "sub_properties": sub_properties,
                     "report_date": report_end or filing["filing_date"],
                     "filing_date": filing["filing_date"],
                     "source_url": filing["index_url"],
+                    "edgar_trust_url": f"https://www.sec.gov/edgar/browse/?CIK={filing['cik'].zfill(10)}",
                     "last_seen": today_str,
                 }
             )
@@ -735,6 +884,14 @@ def _dedupe_by_id(items: list[dict[str, Any]], sum_balance: bool = True) -> list
                 existing["distress_stage"] = item["distress_stage"]
             if item.get("refi_stress_score", 0) > existing.get("refi_stress_score", 0):
                 existing["refi_stress_score"] = item["refi_stress_score"]
+            if item.get("signal_score", 0) > existing.get("signal_score", 0):
+                existing["signal_score"] = item["signal_score"]
+                existing["verdict"] = item["verdict"]
+            # Recompute implied LTV on combined pari-passu loan balance
+            if existing.get("valuation_recent") and existing.get("loan_balance"):
+                existing["implied_ltv_pct"] = round(
+                    (existing["loan_balance"] / existing["valuation_recent"]) * 100.0, 1
+                )
     return list(by_id.values())
 
 

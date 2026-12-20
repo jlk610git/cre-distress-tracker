@@ -8,8 +8,10 @@ const state = {
   maturitySub: 'wall',
   tickerSector: 'all',
   newsStage: 'all',
-  sortField: 'loan_balance',
+  peachtreeMode: false,
+  sortField: 'signal_score',
   sortDir: 'desc',
+  lastFilteredProps: [],
   watchlist: new Set(JSON.parse(localStorage.getItem('cre_watchlist') || '[]')),
   map: null,
   markerLayer: null,
@@ -168,6 +170,11 @@ function populateFilterDropdowns() {
   document.getElementById('propStageFilter').innerHTML =
     '<option value="all">All Distress Stages</option>' +
     stages.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+
+  const servicers = [...new Set(props.map((p) => p.servicer).filter(Boolean))].sort();
+  document.getElementById('propServicerFilter').innerHTML =
+    '<option value="all">All Servicers</option>' +
+    servicers.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
 
   const lossTypes = [...new Set((state.latest.realized_losses || []).map((l) => l.property_type).filter(Boolean))].sort();
   document.getElementById('lossTypeFilter').innerHTML =
@@ -377,21 +384,36 @@ function renderMapMarkers() {
 }
 
 /* ---------- TAB 3: ALL PROPERTIES TABLE ---------- */
+function verdictBadge(verdict) {
+  if (verdict === 'PURSUE') return 'badge-emerald';
+  if (verdict === 'WATCH') return 'badge-amber';
+  return 'badge-muted';
+}
+
 function renderPropertiesTable() {
   if (!state.latest) return;
   const q = (document.getElementById('propSearch').value || '').trim().toLowerCase();
+  const verdictFilter = document.getElementById('propVerdictFilter').value;
   const typeFilter = document.getElementById('propTypeFilter').value;
   const stageFilter = document.getElementById('propStageFilter').value;
+  const servicerFilter = document.getElementById('propServicerFilter').value;
   const loanBand = document.getElementById('propLoanBandFilter').value;
   const watchOnly = document.getElementById('propWatchlistOnly').checked;
 
   let rows = (state.latest.properties || []).filter((p) => {
     if (watchOnly && !state.watchlist.has(p.id)) return false;
+    if (state.peachtreeMode) {
+      if (!['Hotel / Lodging', 'Multifamily'].includes(p.property_type)) return false;
+      if ((p.loan_balance || 0) < 2_000_000 || (p.loan_balance || 0) > 75_000_000) return false;
+      if (p.verdict === 'PASS') return false;
+    }
+    if (verdictFilter !== 'all' && p.verdict !== verdictFilter) return false;
     if (typeFilter !== 'all' && p.property_type !== typeFilter) return false;
     if (stageFilter !== 'all' && p.distress_stage !== stageFilter) return false;
+    if (servicerFilter !== 'all' && p.servicer !== servicerFilter) return false;
     if (!matchesLoanBand(p.loan_balance, loanBand)) return false;
     if (q) {
-      const hay = `${p.name} ${p.address} ${p.city} ${p.state} ${p.largest_tenant} ${(p.trusts || []).join(' ')}`.toLowerCase();
+      const hay = `${p.name} ${p.address} ${p.city} ${p.state} ${p.largest_tenant} ${p.servicer} ${(p.trusts || []).join(' ')}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -406,11 +428,12 @@ function renderPropertiesTable() {
     return String(va).localeCompare(String(vb)) * dir;
   });
 
+  state.lastFilteredProps = rows;
   document.getElementById('propCountLabel').textContent = `${rows.length} properties`;
   const tbody = document.getElementById('propertiesTbody');
 
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:36px;color:var(--text-muted)">No properties match your filters.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:36px;color:var(--text-muted)">No properties match your filters.</td></tr>`;
     return;
   }
 
@@ -423,9 +446,12 @@ function renderPropertiesTable() {
           : p.haircut_pct != null
           ? `<span style="color:#6ee7b7">${fmtHaircut(p.haircut_pct)}</span>`
           : '—';
+      const ltvTxt = p.implied_ltv_pct != null ? `<div class="prop-addr">LTV ${p.implied_ltv_pct}%</div>` : '';
       const dscrTxt = p.dscr != null ? `${p.dscr}x` : '—';
       const occTxt = p.occupancy_pct != null ? `${p.occupancy_pct}%` : '—';
-      const cliffBadge = p.tenant_cliff_flag ? ` <span class="badge badge-red">Tenant Cliff</span>` : '';
+      const cliffBadge = p.tenant_cliff_flag ? ` <span class="badge badge-red">Cliff</span>` : '';
+      const sig = p.signal_score ?? 0;
+      const verd = p.verdict || 'WATCH';
 
       return `
         <tr onclick="openDrawer('${p.id}')">
@@ -435,20 +461,43 @@ function renderPropertiesTable() {
             </button>
           </td>
           <td>
+            <span class="badge ${verdictBadge(verd)}">${escapeHtml(verd)}</span>
+            <span class="mono" style="font-size:12px;margin-left:4px;color:var(--text-muted)">${sig}</span>
+          </td>
+          <td>
             <div class="prop-name">${escapeHtml(p.name)}${cliffBadge}</div>
-            <div class="prop-addr">${escapeHtml(p.address || '')}${p.largest_tenant ? ` · Tenant: ${escapeHtml(p.largest_tenant)}` : ''}</div>
+            <div class="prop-addr">${escapeHtml(p.address || '')}${p.servicer ? ` · ${escapeHtml(p.servicer)}` : ''}</div>
           </td>
           <td><span class="badge badge-muted">${escapeHtml(p.property_type)}</span></td>
           <td>${escapeHtml(p.city)}, ${escapeHtml(p.state)}</td>
           <td><span class="badge ${severityBadgeClass(p.severity)}">${escapeHtml(p.distress_stage)}</span></td>
           <td class="num mono" style="font-weight:600">${fmtMoney(p.loan_balance)}</td>
-          <td class="num mono">${haircutHtml}</td>
+          <td class="num mono">${haircutHtml}${ltvTxt}</td>
           <td class="num mono">${dscrTxt} / ${occTxt}</td>
           <td class="mono" style="font-size:12px;color:var(--text-muted)">${escapeHtml(p.report_date || p.filing_date || '—')}</td>
         </tr>
       `;
     })
     .join('');
+}
+
+function exportFilteredCsv() {
+  const rows = state.lastFilteredProps || [];
+  if (!rows.length) return;
+  const cols = [
+    'verdict', 'signal_score', 'name', 'address', 'city', 'state', 'zip',
+    'property_type', 'distress_stage', 'workout_strategy', 'loan_balance',
+    'valuation_orig', 'valuation_recent', 'haircut_pct', 'implied_ltv_pct',
+    'dscr', 'occupancy_pct', 'keys_units', 'sqft', 'coupon_pct',
+    'special_servicer_date', 'maturity_date', 'servicer', 'trust_name', 'source_url'
+  ];
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `cre-distress-targets-${state.latest?.run_date || 'export'}.csv`;
+  a.click();
 }
 
 /* ---------- TAB 4: MATURITY WALL & TENANT CLIFFS ---------- */
@@ -779,12 +828,33 @@ function updateDrawerStarBtn(propId) {
   btn.classList.toggle('active', starred);
 }
 
+window.updateBidCalc = function (cents, loanBal, keys, sqft) {
+  const bid = loanBal * (cents / 100);
+  const disc = 100 - cents;
+  document.getElementById('bidCentsVal').textContent = `${cents}¢`;
+  document.getElementById('bidPriceOut').textContent = fmtMoney(bid);
+  document.getElementById('bidDiscOut').textContent = `-${disc}% off par`;
+  if (keys && keys > 0) {
+    document.getElementById('bidUnitLbl').textContent = 'Price / Key-Unit';
+    document.getElementById('bidUnitOut').textContent = fmtMoney(Math.round(bid / keys));
+  } else if (sqft && sqft > 0) {
+    document.getElementById('bidUnitLbl').textContent = 'Price / Sq Ft';
+    document.getElementById('bidUnitOut').textContent = `$${Math.round(bid / sqft).toLocaleString()}/SF`;
+  } else {
+    document.getElementById('bidUnitLbl').textContent = 'Basis';
+    document.getElementById('bidUnitOut').textContent = `${cents}% of Debt`;
+  }
+};
+
 window.openDrawer = function (propId) {
   const prop = (state.latest?.properties || []).find((p) => p.id === propId);
   if (!prop) return;
   state.selectedPropertyId = propId;
 
+  const verd = prop.verdict || 'WATCH';
+  const sig = prop.signal_score ?? 50;
   document.getElementById('drawerBadges').innerHTML = `
+    <span class="badge ${verdictBadge(verd)}">${escapeHtml(verd)} · Signal ${sig}/100</span>
     <span class="badge ${severityBadgeClass(prop.severity)}">${escapeHtml(prop.distress_stage)}</span>
     <span class="badge badge-muted">${escapeHtml(prop.property_type)}</span>
     ${prop.tenant_cliff_flag ? '<span class="badge badge-red">Anchor Tenant Cliff</span>' : ''}
@@ -794,7 +864,90 @@ window.openDrawer = function (propId) {
     [prop.address, prop.city, prop.state, prop.zip].filter(Boolean).join(', ');
   updateDrawerStarBtn(propId);
 
+  // Estimate Clearing Price Band using live Realized Losses benchmark + MAI appraisal
+  const bench = (state.latest?.clearing_benchmarks || []).find((b) => b.property_type === prop.property_type);
+  const recCents = bench ? bench.weighted_recovery_cents : (state.latest?.kpis?.avg_recovery_cents || 55);
+  const compLow = (prop.loan_balance || 0) * Math.max(0.25, (recCents - 10) / 100);
+  const compHigh = prop.valuation_recent
+    ? Math.min(prop.loan_balance || prop.valuation_recent, prop.valuation_recent * 0.92)
+    : (prop.loan_balance || 0) * Math.min(0.95, (recCents + 15) / 100);
+  const bandLow = Math.min(compLow, compHigh);
+  const bandHigh = Math.max(compLow, compHigh);
+  const defaultCents = Math.min(95, Math.max(30, Math.round((bandLow + bandHigh) / 2 / (prop.loan_balance || 1) * 100)));
+
+  const subProps = prop.sub_properties || [];
+  const subPropsHtml = subProps.length > 0
+    ? `
+      <div class="detail-section">
+        <h3>Full Collateral Dossier (${subProps.length} ${subProps.length === 1 ? 'Property' : 'Properties in Portfolio'})</h3>
+        <table class="subprop-table">
+          <thead>
+            <tr>
+              <th>Property &amp; Address</th>
+              <th class="num">Keys/SF</th>
+              <th class="num">Orig → Latest MAI</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${subProps.map((sp) => {
+              const sizeTxt = sp.keys_units ? `${sp.keys_units} keys` : (sp.sqft ? `${fmtInt(sp.sqft)} SF` : '—');
+              const valTxt = sp.valuation_recent
+                ? `${fmtMoney(sp.valuation_orig)} → <strong>${fmtMoney(sp.valuation_recent)}</strong>`
+                : fmtMoney(sp.valuation_orig);
+              const perKey = sp.keys_units && sp.valuation_recent ? `<div class="prop-addr">${fmtMoney(Math.round(sp.valuation_recent / sp.keys_units))}/key</div>` : '';
+              return `
+                <tr>
+                  <td>
+                    <div style="font-weight:600">${escapeHtml(sp.name)}</div>
+                    <div class="prop-addr">${escapeHtml([sp.address, sp.city, sp.state].filter(Boolean).join(', '))}</div>
+                  </td>
+                  <td class="num mono">${sizeTxt}</td>
+                  <td class="num mono">${valTxt}${perKey}</td>
+                  <td><span class="badge ${sp.status === 'Partial Release' ? 'badge-muted' : 'badge-amber'}">${escapeHtml(sp.status)}</span></td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `
+    : '';
+
   document.getElementById('drawerBody').innerHTML = `
+    <div class="dossier-verdict-bar">
+      <div>
+        <div class="kpi-label">Conviction Call &amp; Est. Clearing Band</div>
+        <div style="font-size:15px;font-weight:700;margin-top:2px">
+          <span class="badge ${verdictBadge(verd)}">${escapeHtml(verd)}</span>
+          <span class="mono" style="margin-left:8px">${fmtMoney(bandLow)} – ${fmtMoney(bandHigh)}</span>
+        </div>
+      </div>
+      <div class="mono" style="text-align:right">
+        <div class="kpi-label">Implied LTV</div>
+        <div class="dossier-score" style="color:${(prop.implied_ltv_pct || 0) >= 100 ? '#f87171' : '#38bdf8'}">
+          ${prop.implied_ltv_pct != null ? prop.implied_ltv_pct + '%' : '—'}
+        </div>
+      </div>
+    </div>
+
+    <div class="bid-box">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="kpi-label" style="color:#6ee7b7">Interactive Note-Buy / Max-Bid Calculator</span>
+        <span class="mono" style="font-size:13px;font-weight:700;color:#6ee7b7" id="bidCentsVal">${defaultCents}¢</span>
+      </div>
+      <div class="bid-slider-row">
+        <span class="meta-text mono">25¢</span>
+        <input type="range" min="25" max="100" value="${defaultCents}" oninput="updateBidCalc(Number(this.value), ${prop.loan_balance || 0}, ${prop.keys_units || 0}, ${prop.sqft || 0})" />
+        <span class="meta-text mono">100¢</span>
+      </div>
+      <div class="bid-outputs">
+        <div class="bid-out"><label>Implied Bid</label><span class="mono" id="bidPriceOut">—</span></div>
+        <div class="bid-out"><label>Discount to Debt</label><span class="mono" id="bidDiscOut">—</span></div>
+        <div class="bid-out"><label id="bidUnitLbl">Price / Unit</label><span class="mono" id="bidUnitOut">—</span></div>
+      </div>
+    </div>
+
     <div class="detail-grid">
       <div class="detail-box">
         <label>Current Loan Balance</label>
@@ -805,51 +958,40 @@ window.openDrawer = function (propId) {
         <span class="mono">${prop.coupon_pct != null ? prop.coupon_pct + '%' : '—'} · ${fmtMoney(prop.original_balance)}</span>
       </div>
       <div class="detail-box">
-        <label>Latest Valuation</label>
+        <label>Latest MAI Valuation</label>
         <span class="mono">${fmtMoney(prop.valuation_recent)} (${fmtHaircut(prop.haircut_pct)})</span>
-      </div>
-      <div class="detail-box">
-        <label>Securitization Valuation</label>
-        <span class="mono">${fmtMoney(prop.valuation_orig)}</span>
       </div>
       <div class="detail-box">
         <label>DSCR / Occupancy</label>
         <span class="mono">${prop.dscr ?? '—'}x / ${prop.occupancy_pct != null ? prop.occupancy_pct + '%' : '—'}</span>
       </div>
-      <div class="detail-box">
-        <label>Appraisal Reduction (ARA)</label>
-        <span class="mono">${fmtMoney(prop.ara)}</span>
-      </div>
     </div>
 
+    ${subPropsHtml}
+
     <div class="detail-section">
-      <h3>Distress &amp; Servicing Details</h3>
+      <h3>Distress, Servicing &amp; Control</h3>
+      <div class="kv-row"><span class="k">Primary / Special Servicer</span><span class="v">${escapeHtml(prop.servicer || '—')}</span></div>
+      <div class="kv-row"><span class="k">Originator / Orig Date</span><span class="v">${escapeHtml(prop.originator || '—')} ${prop.origination_date ? `(${prop.origination_date})` : ''}</span></div>
       <div class="kv-row"><span class="k">Payment Status</span><span class="v">${escapeHtml(prop.payment_status || '—')}</span></div>
-      <div class="kv-row"><span class="k">Property Status</span><span class="v">${escapeHtml(prop.property_status || '—')}</span></div>
       <div class="kv-row"><span class="k">Workout Strategy</span><span class="v">${escapeHtml(prop.workout_strategy || '—')}</span></div>
       <div class="kv-row"><span class="k">Special Servicer Transfer</span><span class="v mono">${escapeHtml(prop.special_servicer_date || '—')}</span></div>
-      <div class="kv-row"><span class="k">Paid-Through Date</span><span class="v mono">${escapeHtml(prop.paid_through_date || '—')}</span></div>
-      <div class="kv-row"><span class="k">Maturity Date</span><span class="v mono">${escapeHtml(prop.maturity_date || '—')}</span></div>
-      <div class="kv-row"><span class="k">Primary Servicer</span><span class="v">${escapeHtml(prop.servicer || '—')}</span></div>
+      <div class="kv-row"><span class="k">Paid-Through / Maturity</span><span class="v mono">${escapeHtml(prop.paid_through_date || '—')} / ${escapeHtml(prop.maturity_date || '—')}</span></div>
+      <div class="kv-row"><span class="k">Appraisal Reduction (ARA)</span><span class="v mono">${fmtMoney(prop.ara)}</span></div>
+      <div class="kv-row"><span class="k">Largest Tenant / Exp</span><span class="v">${escapeHtml(prop.largest_tenant || '—')} ${prop.largest_tenant_exp ? `(${prop.largest_tenant_exp})` : ''}</span></div>
+      <div class="kv-row"><span class="k">CMBS Trust(s) &amp; Loan ID</span><span class="v">${escapeHtml((prop.trusts || [prop.trust_name]).join(', '))} (#${escapeHtml(prop.asset_number || '—')})</span></div>
     </div>
 
-    <div class="detail-section">
-      <h3>Asset &amp; Tenant Profile</h3>
-      <div class="kv-row"><span class="k">Net Rentable Sq Ft</span><span class="v mono">${fmtInt(prop.sqft)}</span></div>
-      <div class="kv-row"><span class="k">Year Built</span><span class="v mono">${escapeHtml(prop.year_built || '—')}</span></div>
-      <div class="kv-row"><span class="k">Largest Tenant</span><span class="v">${escapeHtml(prop.largest_tenant || '—')}${prop.largest_tenant_pct ? ` (${prop.largest_tenant_pct}%)` : ''}</span></div>
-      <div class="kv-row"><span class="k">Anchor Lease Expiration</span><span class="v mono">${escapeHtml(prop.largest_tenant_exp || '—')}</span></div>
-      <div class="kv-row"><span class="k">CMBS Trust(s)</span><span class="v">${escapeHtml((prop.trusts || [prop.trust_name]).join(', '))}</span></div>
-      <div class="kv-row"><span class="k">Latest Report Date</span><span class="v mono">${escapeHtml(prop.report_date || '—')}</span></div>
-    </div>
-
-    <div style="margin-top:16px">
+    <div class="dossier-links">
       <a class="btn-ghost" href="${escapeHtml(prop.source_url)}" target="_blank" rel="noopener" style="text-decoration:none">
-        Open SEC EDGAR Form ABS-EE Filing ↗
+        SEC Form ABS-EE ↗
       </a>
+      ${prop.edgar_trust_url ? `<a class="btn-ghost" href="${escapeHtml(prop.edgar_trust_url)}" target="_blank" rel="noopener" style="text-decoration:none">424B5 Prospectus &amp; 10-D Notes ↗</a>` : ''}
+      <button class="btn-ghost" onclick="window.print()">Print / Save PDF</button>
     </div>
   `;
 
+  updateBidCalc(defaultCents, prop.loan_balance || 0, prop.keys_units || 0, prop.sqft || 0);
   document.getElementById('drawerBackdrop').classList.remove('hidden');
   document.getElementById('propertyDrawer').classList.remove('hidden');
 };
@@ -897,11 +1039,17 @@ function bindEvents() {
     document.getElementById(id).addEventListener('change', renderMapMarkers);
   });
 
-  // Properties filters & sorting
-  ['propSearch', 'propTypeFilter', 'propStageFilter', 'propLoanBandFilter', 'propWatchlistOnly'].forEach((id) => {
+  // Properties filters, Peachtree Box, CSV Export & sorting
+  ['propSearch', 'propVerdictFilter', 'propTypeFilter', 'propStageFilter', 'propServicerFilter', 'propLoanBandFilter', 'propWatchlistOnly'].forEach((id) => {
     const ev = id === 'propSearch' ? 'input' : 'change';
     document.getElementById(id).addEventListener(ev, renderPropertiesTable);
   });
+  document.getElementById('peachtreePresetBtn').addEventListener('click', (e) => {
+    state.peachtreeMode = !state.peachtreeMode;
+    e.currentTarget.classList.toggle('active', state.peachtreeMode);
+    renderPropertiesTable();
+  });
+  document.getElementById('exportCsvBtn').addEventListener('click', exportFilteredCsv);
   document.querySelectorAll('.data-table th.sortable').forEach((th) => {
     th.addEventListener('click', () => {
       const f = th.dataset.sort;
