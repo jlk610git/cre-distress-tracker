@@ -9,7 +9,7 @@ on:
       max_trusts:
         description: "Max CMBS trusts to scan"
         required: false
-        default: "40"
+        default: "250"
 
 permissions:
   contents: write
@@ -30,14 +30,14 @@ jobs:
         env:
           SEC_USER_AGENT: "CREDistressRadar contact@credistressradar.org"
         run: |
-          MAX_TRUSTS="${{ github.event.inputs.max_trusts || '40' }}"
-          python3 scripts/update_data.py --max-trusts "$MAX_TRUSTS" --min-balance 10000000
+          MAX_TRUSTS="${{ github.event.inputs.max_trusts || '250' }}"
+          python3 scripts/update_data.py --max-trusts "$MAX_TRUSTS" --min-balance 2000000
 
       - name: Commit updated data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/data data/history data/geocode_cache.json
+          git add docs/data data/history data/geocode_cache.json data/parsed_filings.json
           if git diff --staged --quiet; then
             echo "No changes to commit."
           else
