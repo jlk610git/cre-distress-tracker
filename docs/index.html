@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CRE Distress Radar — Nationwide Large-Property Foreclosure Tracker</title>
+  <title>CRE Distress Radar — Nationwide Foreclosure &amp; Alpha Terminal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="styles.css?v=3" />
+  <link rel="stylesheet" href="styles.css?v=4" />
 </head>
 <body>
   <header class="topbar">
@@ -16,7 +16,7 @@
       <div class="logo-mark">CR</div>
       <div>
         <h1>CRE Distress Radar</h1>
-        <p class="subtitle">Nationwide Trophy &amp; $10M+ Commercial Foreclosure Intelligence (SEC EDGAR CMBS + Distress Wire)</p>
+        <p class="subtitle">Nationwide $2M+ CMBS Distress, Maturity Wall, Realized Clearing Prices, Public REIT/Bank Filings &amp; Auctions</p>
       </div>
     </div>
     <div class="topbar-right">
@@ -31,27 +31,32 @@
   </header>
 
   <main class="container">
-    <!-- KPI Strip -->
-    <section class="kpi-grid" id="kpiGrid">
+    <!-- 6-Card Institutional KPI Strip -->
+    <section class="kpi-grid six" id="kpiGrid">
       <div class="kpi-card">
         <span class="kpi-label">Total Distressed Debt</span>
         <span class="kpi-value mono" id="kpiDebt">—</span>
-        <span class="kpi-sub" id="kpiDebtSub">Active CMBS loans ≥ $10M</span>
+        <span class="kpi-sub" id="kpiDebtSub">Active CMBS loans ≥ $2M</span>
       </div>
-      <div class="kpi-card">
-        <span class="kpi-label">Properties Tracked</span>
-        <span class="kpi-value mono" id="kpiProps">—</span>
-        <span class="kpi-sub" id="kpiPropsSub">Rolling 45-day registry</span>
+      <div class="kpi-card clickable" id="kpiDirectCard" title="Filter to $2M-$10M Direct Deal Sweet Spot">
+        <span class="kpi-label">$2M–$10M Direct Deals</span>
+        <span class="kpi-value mono" id="kpiDirect">—</span>
+        <span class="kpi-sub">Lower-competition sweet spot →</span>
       </div>
       <div class="kpi-card kpi-danger">
         <span class="kpi-label">Foreclosure / REO / BK</span>
         <span class="kpi-value mono" id="kpiCritical">—</span>
-        <span class="kpi-sub">Highest severity tier</span>
+        <span class="kpi-sub" id="kpiHaircutSub">Avg haircut: —</span>
       </div>
-      <div class="kpi-card kpi-warn">
-        <span class="kpi-label">Avg Appraisal Haircut</span>
-        <span class="kpi-value mono" id="kpiHaircut">—</span>
-        <span class="kpi-sub">Securitization vs. latest valuation</span>
+      <div class="kpi-card kpi-warn clickable" id="kpiRecoveryCard" title="Jump to Realized Losses & Clearing Prices">
+        <span class="kpi-label">Avg Clearing Price</span>
+        <span class="kpi-value mono" id="kpiRecovery">—</span>
+        <span class="kpi-sub">Actual CMBS liquidation recovery →</span>
+      </div>
+      <div class="kpi-card kpi-emerald clickable" id="kpiMaturityCard" title="Jump to 18-Month Maturity Wall">
+        <span class="kpi-label">18-Mo Maturity Wall</span>
+        <span class="kpi-value mono" id="kpiMaturity">—</span>
+        <span class="kpi-sub" id="kpiMaturitySub">Refi-stressed performing loans →</span>
       </div>
       <div class="kpi-card kpi-accent clickable" id="kpiChangesCard" title="Jump to New Changes tab">
         <span class="kpi-label">New Changes Today</span>
@@ -60,7 +65,7 @@
       </div>
     </section>
 
-    <!-- Navigation Tabs -->
+    <!-- 7 Navigation Tabs -->
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="changes" role="tab">
         New Changes <span class="tab-badge" id="changesBadge">0</span>
@@ -71,8 +76,17 @@
       <button class="tab" data-tab="properties" role="tab">
         All Properties <span class="tab-badge muted" id="propsBadge">0</span>
       </button>
+      <button class="tab" data-tab="maturity" role="tab">
+        Maturity Wall &amp; Cliffs <span class="tab-badge muted" id="maturityBadge">0</span>
+      </button>
+      <button class="tab" data-tab="losses" role="tab">
+        Realized Losses <span class="tab-badge muted" id="lossesBadge">0</span>
+      </button>
+      <button class="tab" data-tab="tickers" role="tab">
+        Public Tickers <span class="tab-badge muted" id="tickersBadge">0</span>
+      </button>
       <button class="tab" data-tab="news" role="tab">
-        Distress Wire <span class="tab-badge muted" id="newsBadge">0</span>
+        Wire &amp; Auctions <span class="tab-badge muted" id="newsBadge">0</span>
       </button>
     </nav>
 
@@ -85,7 +99,7 @@
           <button class="pill" data-type="status_escalation">Escalations</button>
           <button class="pill" data-type="valuation_cut">Valuation Cuts</button>
           <button class="pill" data-type="special_servicing">Special Servicing</button>
-          <button class="pill" data-type="new_headline">New Headlines</button>
+          <button class="pill" data-type="new_headline">Wire &amp; Auctions</button>
         </div>
         <div class="toolbar-right">
           <input type="search" id="changeSearch" class="input" placeholder="Filter changes by name, city, state..." />
@@ -107,15 +121,21 @@
             <option value="high">90+ Days / Special Servicing</option>
             <option value="watch">30-60d / Appraisal Watch</option>
           </select>
-          <select id="mapMinLoanFilter" class="select">
-            <option value="0">Any Loan Size ($10M+)</option>
-            <option value="25000000">$25M+ Only</option>
-            <option value="50000000">$50M+ Only</option>
-            <option value="100000000">$100M+ Trophy Only</option>
+          <select id="mapLoanBandFilter" class="select">
+            <option value="all">All Loan Sizes ($2M+)</option>
+            <option value="direct">$2M – $10M (Direct Sweet Spot)</option>
+            <option value="10m">$10M+ Only</option>
+            <option value="25m">$25M+ Only</option>
+            <option value="50m">$50M+ Trophy</option>
+            <option value="100m">$100M+ Mega Trophy</option>
           </select>
           <label class="checkbox-label">
+            <input type="checkbox" id="mapShowMaturity" />
+            Show Maturity Wall
+          </label>
+          <label class="checkbox-label">
             <input type="checkbox" id="mapShowNews" checked />
-            Show News Wire Pins
+            Show News Pins
           </label>
         </div>
         <div class="toolbar-right">
@@ -128,7 +148,8 @@
           <span><i class="swatch red"></i> Foreclosure / REO / BK</span>
           <span><i class="swatch amber"></i> 90+ Days / Special Servicing</span>
           <span><i class="swatch cyan"></i> 30-60d / Watchlist</span>
-          <span><i class="swatch purple"></i> News Wire Alert</span>
+          <span><i class="swatch emerald"></i> 18-Mo Maturity Wall</span>
+          <span><i class="swatch purple"></i> Wire / Auction Alert</span>
           <span class="legend-note">Circle size = Loan Balance</span>
         </div>
       </div>
@@ -145,11 +166,13 @@
           <select id="propStageFilter" class="select">
             <option value="all">All Stages</option>
           </select>
-          <select id="propMinLoanFilter" class="select">
-            <option value="0">$10M+</option>
-            <option value="25000000">$25M+</option>
-            <option value="50000000">$50M+</option>
-            <option value="100000000">$100M+</option>
+          <select id="propLoanBandFilter" class="select">
+            <option value="all">All ($2M+)</option>
+            <option value="direct">$2M–$10M Direct</option>
+            <option value="10m">$10M+</option>
+            <option value="25m">$25M+</option>
+            <option value="50m">$50M+</option>
+            <option value="100m">$100M+</option>
           </select>
           <label class="checkbox-label">
             <input type="checkbox" id="propWatchlistOnly" />
@@ -181,20 +204,128 @@
       </div>
     </section>
 
-    <!-- TAB 4: DISTRESS WIRE (NEWS) -->
+    <!-- TAB 4: MATURITY WALL & TENANT CLIFFS -->
+    <section class="tab-panel" id="panel-maturity">
+      <div class="toolbar">
+        <div class="filter-pills" id="maturitySubPills">
+          <button class="pill active" data-sub="wall">18-Month Maturity Wall</button>
+          <button class="pill" data-sub="cliffs">Anchor Tenant Cliffs (≥25% NRA)</button>
+        </div>
+        <div class="toolbar-right">
+          <input type="search" id="maturitySearch" class="input" placeholder="Filter by property, city, state, tenant..." />
+          <span class="meta-text" id="maturityCountLabel">0 loans</span>
+        </div>
+      </div>
+
+      <div id="maturityWallView" class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Property &amp; Trust</th>
+              <th>Type</th>
+              <th>Location</th>
+              <th class="num">Loan Balance</th>
+              <th class="num">Maturity</th>
+              <th class="num">Coupon → 6.75% DSCR</th>
+              <th class="num">Occ %</th>
+              <th>Refi Stress</th>
+              <th>Filing</th>
+            </tr>
+          </thead>
+          <tbody id="maturityTbody"></tbody>
+        </table>
+      </div>
+
+      <div id="tenantCliffsView" class="table-wrap hidden">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>Type</th>
+              <th>Location</th>
+              <th class="num">Loan Balance</th>
+              <th>Anchor Tenant</th>
+              <th class="num">% of SqFt</th>
+              <th class="num">Lease Expiration</th>
+              <th class="num">DSCR / Occ</th>
+              <th>Filing</th>
+            </tr>
+          </thead>
+          <tbody id="cliffsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 5: REALIZED LOSSES & CLEARING PRICES -->
+    <section class="tab-panel" id="panel-losses">
+      <div class="section-intro">
+        <strong>Market Clearing Price Benchmarks:</strong> Actual cents-on-the-dollar trust recoveries from liquidated CMBS loans — use these to price distressed bids or gauge mREIT/bank book-value write-downs.
+      </div>
+      <div id="benchmarksGrid" class="bench-grid"></div>
+
+      <div class="toolbar" style="margin-top:18px">
+        <div class="filters-row">
+          <input type="search" id="lossSearch" class="input wide" placeholder="Search liquidated property, city, state, trust..." />
+          <select id="lossTypeFilter" class="select">
+            <option value="all">All Property Types</option>
+          </select>
+        </div>
+        <div class="toolbar-right">
+          <span class="meta-text" id="lossCountLabel">0 liquidations</span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Liquidated Property</th>
+              <th>Type</th>
+              <th>Location</th>
+              <th>Resolution</th>
+              <th class="num">Original Loan</th>
+              <th class="num">Realized Loss</th>
+              <th class="num">Loss Severity</th>
+              <th class="num">Clearing Price</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody id="lossesTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 6: PUBLIC CRE TICKERS -->
+    <section class="tab-panel" id="panel-tickers">
+      <div class="toolbar">
+        <div class="filter-pills" id="tickerSectorPills">
+          <button class="pill active" data-sector="all">All 24 Tickers</button>
+          <button class="pill" data-sector="Mortgage REIT">Mortgage REITs</button>
+          <button class="pill" data-sector="Office REIT">Office REITs</button>
+          <button class="pill" data-sector="Hotel / Retail REIT">Hotel / Retail REITs</button>
+          <button class="pill" data-sector="CRE Regional Bank">CRE Regional Banks</button>
+        </div>
+        <div class="toolbar-right">
+          <input type="search" id="tickerSearch" class="input" placeholder="Search ticker or company..." />
+        </div>
+      </div>
+      <div id="tickersGrid" class="tickers-grid"></div>
+    </section>
+
+    <!-- TAB 7: DISTRESS WIRE & AUCTIONS -->
     <section class="tab-panel" id="panel-news">
       <div class="toolbar">
         <div class="filter-pills" id="newsStagePills">
           <button class="pill active" data-stage="all">All Wire</button>
+          <button class="pill" data-stage="Auction / Note Sale">Auctions &amp; Note Sales</button>
           <button class="pill" data-stage="Foreclosure">Foreclosure</button>
           <button class="pill" data-stage="Special Servicing">Special Servicing</button>
           <button class="pill" data-stage="Receivership">Receivership</button>
           <button class="pill" data-stage="UCC / Mezzanine">UCC / Mezz</button>
-          <button class="pill" data-stage="Bankruptcy">Bankruptcy</button>
-          <button class="pill" data-stage="Deed-in-Lieu">Deed-in-Lieu</button>
+          <button class="pill" data-stage="Bankruptcy">Chapter 11</button>
         </div>
         <div class="toolbar-right">
-          <input type="search" id="newsSearch" class="input" placeholder="Search headlines, towers, cities..." />
+          <input type="search" id="newsSearch" class="input" placeholder="Search headlines, auctions, tickers, cities..." />
         </div>
       </div>
       <div id="newsContainer" class="news-grid"></div>
@@ -219,11 +350,11 @@
   </aside>
 
   <footer class="footer">
-    <span>Data sourced automatically daily via GitHub Actions from SEC EDGAR Form ABS-EE (CMBS XML) &amp; CRE Distress News RSS.</span>
+    <span>Auto-updated daily via GitHub Actions from SEC EDGAR (CMBS ABS-EE + REIT/Bank 8-K/10-Q) &amp; CRE Distress/Auction RSS.</span>
     <span>Click ★ on any property to save it to your browser Watchlist.</span>
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

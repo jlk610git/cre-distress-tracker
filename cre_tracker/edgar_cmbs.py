@@ -1,4 +1,11 @@
-"""SEC EDGAR Form ABS-EE (CMBS Loan-Level XML) discovery and parser."""
+"""SEC EDGAR Form ABS-EE (CMBS Loan-Level XML) discovery and multi-signal parser.
+
+Extracts four institutional CRE datasets in a single pass:
+  1. Distressed CMBS properties (>= $2M, capturing both $2M-$10M direct deals & $10M+ trophies)
+  2. Maturity Wall Predictor (performing loans >= $5M maturing in <= 18 months with refi stress)
+  3. Realized Losses & Clearing Prices (liquidated loans with trust loss severity & cents/$1 recovery)
+  4. Anchor Tenant Cliff Alerts (largest tenant >= 25% of NRA expiring within 18 months)
+"""
 
 from __future__ import annotations
 
@@ -76,7 +83,20 @@ WORKOUT_STRATEGY_MAP = {
     "98": "Other / In Workout",
 }
 
-# Filter out obvious non-CRE ABS filers (auto, equipment, consumer loans)
+LIQUIDATION_CODE_MAP = {
+    "1": "Partial Liquidation / Curtailment",
+    "2": "Payoff Prior to Maturity",
+    "3": "Disposition / Liquidation",
+    "4": "Repurchase / Substitution",
+    "5": "Full Payoff at Maturity",
+    "6": "DPO / Discounted Payoff",
+    "7": "Liquidation / REO Sale",
+    "8": "Payoff with Penalty",
+    "9": "Payoff with Yield Maintenance",
+    "10": "Curtailment with Penalty",
+    "11": "Curtailment with Yield Maintenance",
+}
+
 NON_CRE_KEYWORDS = (
     "AUTO",
     "AUTOMOBILE",
@@ -159,7 +179,7 @@ def _is_likely_cmbs(title: str) -> bool:
 
 
 def discover_recent_cmbs_filings(
-    max_filings: int = 200,
+    max_filings: int = 250,
     pages: int = 3,
     sleep_sec: float = 0.12,
     lookback_days: int = 25,
@@ -168,7 +188,6 @@ def discover_recent_cmbs_filings(
     filings: list[dict[str, str]] = []
     seen_ciks: set[str] = set()
 
-    # 1. SEC EDGAR Daily Index (covers last N trading days reliably, even on weekends)
     now = datetime.now(timezone.utc)
     qtr = (now.month - 1) // 3 + 1
     qtr_url = f"https://www.sec.gov/Archives/edgar/daily-index/{now.year}/QTR{qtr}/index.json"
@@ -198,18 +217,15 @@ def discover_recent_cmbs_filings(
             parts = line.split("|")
             if len(parts) < 5:
                 continue
-            cik, company, form_type, date_filed, filename = (
+            cik, company, _, date_filed, filename = (
                 parts[0].strip(),
                 parts[1].strip(),
                 parts[2].strip(),
                 parts[3].strip(),
                 parts[4].strip(),
             )
-            if not _is_likely_cmbs(company):
+            if not _is_likely_cmbs(company) or cik in seen_ciks:
                 continue
-            if cik in seen_ciks:
-                continue
-            # filename looks like edgar/data/1693368/0001888524-26-022507.txt
             acc_dashed = filename.rsplit("/", 1)[-1].replace(".txt", "")
             accession = acc_dashed.replace("-", "")
             if not accession.isdigit():
@@ -230,7 +246,6 @@ def discover_recent_cmbs_filings(
                 break
         time.sleep(sleep_sec)
 
-    # 2. Supplement with real-time Atom feed for intraday filings
     if len(filings) < max_filings:
         ns = {"atom": "http://www.w3.org/2005/Atom"}
         for page in range(pages):
@@ -314,6 +329,16 @@ def _parse_date_mmddyyyy(val: str) -> str:
     return val
 
 
+def _months_until(date_str: str, ref_dt: datetime) -> float | None:
+    if not date_str or len(date_str) < 10:
+        return None
+    try:
+        target = datetime.strptime(date_str[:10], "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        return round((target - ref_dt).days / 30.44, 1)
+    except ValueError:
+        return None
+
+
 def _classify_distress(
     pay_code: str,
     prop_status_code: str,
@@ -323,8 +348,6 @@ def _classify_distress(
     haircut_pct: float | None,
     dscr: float | None,
 ) -> tuple[str, int]:
-    """Return (distress_stage, severity_rank 1..5). Returns ('', 0) if healthy."""
-    # Highest severity: REO or Active Foreclosure
     if prop_status_code == "2" or workout_code == "7":
         return "REO (Lender Owned)", 5
     if prop_status_code == "1" or workout_code in ("2", "10") or pay_code == "6":
@@ -346,17 +369,64 @@ def _classify_distress(
     return "", 0
 
 
+def _compute_refi_stress(
+    coupon_pct: float | None,
+    dscr: float | None,
+    occ_pct: float | None,
+    months_to_mat: float,
+    prop_type: str,
+    tenant_cliff: bool,
+    refi_rate: float = 6.75,
+) -> tuple[int, float | None]:
+    """Compute a 0-100 refinancing stress score and implied DSCR at current market rates (~6.75%)."""
+    implied_dscr: float | None = None
+    if dscr is not None and dscr > 0 and coupon_pct and coupon_pct > 0:
+        # Rough I/O debt service shock ratio
+        implied_dscr = round(dscr * (coupon_pct / refi_rate), 2)
+
+    score = 0
+    if coupon_pct is not None and coupon_pct < refi_rate:
+        score += min(30, int((refi_rate - coupon_pct) * 10))
+    if implied_dscr is not None:
+        if implied_dscr < 0.85:
+            score += 35
+        elif implied_dscr < 1.0:
+            score += 26
+        elif implied_dscr < 1.15:
+            score += 16
+    elif dscr is not None and dscr < 1.25:
+        score += 20
+
+    if occ_pct is not None:
+        if occ_pct < 70:
+            score += 20
+        elif occ_pct < 82:
+            score += 12
+    if months_to_mat <= 6:
+        score += 12
+    elif months_to_mat <= 12:
+        score += 6
+    if prop_type in ("Office", "Retail", "Hotel / Lodging"):
+        score += 8
+    if tenant_cliff:
+        score += 12
+
+    return min(100, score), implied_dscr
+
+
 def parse_cmbs_filing(
     filing: dict[str, str],
-    min_balance: float = 10_000_000.0,
-) -> list[dict[str, Any]]:
-    """Fetch a filing's EX-102 XML and extract distressed commercial properties >= min_balance."""
+    min_balance: float = 2_000_000.0,
+    min_maturity_balance: float = 5_000_000.0,
+) -> dict[str, list[dict[str, Any]]]:
+    """Fetch a filing's EX-102 XML and extract distressed, maturity wall, realized loss, and tenant cliff records."""
+    empty = {"distressed": [], "maturity_wall": [], "realized_losses": [], "tenant_cliffs": []}
     base_url = filing["base_url"]
     try:
         idx_raw = _fetch_bytes(f"{base_url}/index.json", timeout=20)
         idx = json.loads(idx_raw.decode("utf-8", errors="replace"))
     except Exception:
-        return []
+        return empty
 
     items = [
         it
@@ -365,51 +435,45 @@ def parse_cmbs_filing(
         and "primary" not in it.get("name", "").lower()
     ]
     if not items:
-        return []
+        return empty
 
-    # Largest XML file is the EX-102 loan-level data exhibit
     items.sort(key=lambda x: int(x.get("size") or 0), reverse=True)
     xml_name = items[0]["name"]
     xml_size = int(items[0].get("size") or 0)
-    # Skip gigantic files > 35MB to keep daily runs snappy
     if xml_size > 35_000_000:
-        return []
+        return empty
 
     try:
         xml_bytes = _fetch_bytes(f"{base_url}/{xml_name}", timeout=30)
         root = ET.fromstring(xml_bytes)
     except Exception:
-        return []
+        return empty
 
-    # Verify this is truly a CMBS assetData XML (not auto/equipment ABS)
     if "cmbs" not in root.tag.lower():
-        return []
+        return empty
 
-    results: list[dict[str, Any]] = []
+    now_utc = datetime.now(timezone.utc)
+    today_str = now_utc.strftime("%Y-%m-%d")
+
+    distressed: list[dict[str, Any]] = []
+    maturity_wall: list[dict[str, Any]] = []
+    realized_losses: list[dict[str, Any]] = []
+    tenant_cliffs: list[dict[str, Any]] = []
+
     for asset in root:
         if asset.tag.split("}")[-1] != "assets":
             continue
 
         end_bal = _parse_float(_child_text(asset, "reportPeriodEndScheduledLoanBalanceAmount")) or 0.0
         orig_bal = _parse_float(_child_text(asset, "originalLoanAmount")) or 0.0
-        if end_bal < min_balance:
-            continue
-
-        pay_code = _child_text(asset, "paymentStatusLoanCode")
-        ss_date = _parse_date_mmddyyyy(_child_text(asset, "mostRecentSpecialServicerTransferDate"))
-        workout_code = _child_text(asset, "workoutStrategyCode")
-        ara = _parse_float(_child_text(asset, "appraisalReductionAmount"))
-        maturity_date = _parse_date_mmddyyyy(_child_text(asset, "maturityDate"))
-        paid_through = _parse_date_mmddyyyy(_child_text(asset, "paidThroughDate"))
-        servicer = _child_text(asset, "primaryServicerName")
-        asset_num = _child_text(asset, "assetNumber")
-        report_end = _parse_date_mmddyyyy(_child_text(asset, "reportingPeriodEndDate"))
+        realized_loss = _parse_float(_child_text(asset, "realizedLossToTrustAmount")) or 0.0
+        liq_date = _parse_date_mmddyyyy(_child_text(asset, "liquidationPrepaymentDate"))
+        liq_code = _child_text(asset, "liquidationPrepaymentCode")
 
         props = [c for c in asset if c.tag.split("}")[-1] == "property"]
         if not props:
             continue
 
-        # Use the primary property (or aggregate if multi-property portfolio)
         p = props[0]
         prop_name = _child_text(p, "propertyName")
         if not prop_name:
@@ -425,6 +489,55 @@ def parse_cmbs_filing(
         prop_type = PROPERTY_TYPE_MAP.get(ptype_code, ptype_code or "Commercial")
         prop_status_code = _child_text(p, "propertyStatusCode")
 
+        norm_key = re.sub(r"[^a-z0-9]+", "", f"{prop_name}{city}{state}".lower())
+        prop_id = "cmbs_" + hashlib.sha1(norm_key.encode()).hexdigest()[:12]
+
+        # ---- 1. REALIZED LOSSES & CLEARING PRICES (liquidated loans) ----
+        if realized_loss >= 250_000 and orig_bal >= 1_000_000:
+            loss_sev = round(min(100.0, (realized_loss / orig_bal) * 100.0), 1)
+            recovery_cents = round(max(0.0, 100.0 - loss_sev), 1)
+            loss_id = "loss_" + hashlib.sha1(f"{norm_key}{liq_date}{orig_bal}".encode()).hexdigest()[:12]
+            realized_losses.append(
+                {
+                    "id": loss_id,
+                    "name": prop_name,
+                    "city": city,
+                    "state": state,
+                    "property_type": prop_type,
+                    "original_balance": round(orig_bal, 2),
+                    "realized_loss": round(realized_loss, 2),
+                    "loss_severity_pct": loss_sev,
+                    "recovery_cents": recovery_cents,
+                    "liquidation_date": liq_date or filing["filing_date"],
+                    "liquidation_type": LIQUIDATION_CODE_MAP.get(liq_code, f"Code {liq_code}" if liq_code else "Liquidation"),
+                    "trust_name": filing["trust_name"],
+                    "source_url": filing["index_url"],
+                }
+            )
+
+        # Skip paid-off / liquidated loans for active distress & maturity wall
+        if end_bal < min_balance:
+            continue
+
+        # Skip defeased loans (backed by US Treasuries, zero CRE risk)
+        if prop_status_code == "3":
+            continue
+
+        pay_code = _child_text(asset, "paymentStatusLoanCode")
+        ss_date = _parse_date_mmddyyyy(_child_text(asset, "mostRecentSpecialServicerTransferDate"))
+        workout_code = _child_text(asset, "workoutStrategyCode")
+        ara = _parse_float(_child_text(asset, "appraisalReductionAmount"))
+        maturity_date = _parse_date_mmddyyyy(_child_text(asset, "maturityDate"))
+        paid_through = _parse_date_mmddyyyy(_child_text(asset, "paidThroughDate"))
+        servicer = _child_text(asset, "primaryServicerName")
+        asset_num = _child_text(asset, "assetNumber")
+        report_end = _parse_date_mmddyyyy(_child_text(asset, "reportingPeriodEndDate"))
+
+        rate_raw = _parse_float(_child_text(asset, "reportPeriodInterestRatePercentage")) or _parse_float(
+            _child_text(asset, "originalInterestRatePercentage")
+        )
+        coupon_pct = round(rate_raw * 100.0, 2) if (rate_raw is not None and rate_raw < 0.5) else (round(rate_raw, 2) if rate_raw else None)
+
         val_orig = _parse_float(_child_text(p, "valuationSecuritizationAmount"))
         val_recent = _parse_float(_child_text(p, "mostRecentValuationAmount"))
         val_date = _parse_date_mmddyyyy(_child_text(p, "mostRecentValuationDate"))
@@ -438,13 +551,9 @@ def parse_cmbs_filing(
             occ_raw = _parse_float(_child_text(p, "physicalOccupancySecuritizationPercentage"))
         occ_pct = round(occ_raw * 100.0, 1) if (occ_raw is not None and occ_raw <= 1.5) else occ_raw
 
-        dscr = _parse_float(
-            _child_text(p, "mostRecentDebtServiceCoverageNetOperatingIncomePercentage")
-        )
+        dscr = _parse_float(_child_text(p, "mostRecentDebtServiceCoverageNetOperatingIncomePercentage"))
         if dscr is None:
-            dscr = _parse_float(
-                _child_text(p, "mostRecentDebtServiceCoverageNetCashFlowpercentage")
-            )
+            dscr = _parse_float(_child_text(p, "mostRecentDebtServiceCoverageNetCashFlowpercentage"))
         if dscr is not None:
             dscr = round(dscr, 2)
 
@@ -453,6 +562,42 @@ def parse_cmbs_filing(
         )
         year_built = _child_text(p, "yearBuiltNumber")
         largest_tenant = _child_text(p, "largestTenant")
+        lt_sqft = _parse_float(_child_text(p, "squareFeetLargestTenantNumber"))
+        lt_exp = _parse_date_mmddyyyy(_child_text(p, "leaseExpirationLargestTenantDate"))
+        lt_pct = round((lt_sqft / sqft) * 100.0, 1) if (lt_sqft and sqft and sqft > 0) else None
+        lt_months = _months_until(lt_exp, now_utc)
+        tenant_cliff_flag = bool(
+            largest_tenant
+            and lt_pct is not None
+            and lt_pct >= 25.0
+            and lt_months is not None
+            and -6.0 <= lt_months <= 18.0
+        )
+
+        # ---- 2. ANCHOR TENANT CLIFFS ----
+        if tenant_cliff_flag and end_bal >= min_maturity_balance:
+            tenant_cliffs.append(
+                {
+                    "id": "cliff_" + prop_id,
+                    "property_id": prop_id,
+                    "name": prop_name,
+                    "city": city,
+                    "state": state,
+                    "zip": zip_code,
+                    "property_type": prop_type,
+                    "loan_balance": round(end_bal, 2),
+                    "largest_tenant": largest_tenant,
+                    "tenant_pct": lt_pct,
+                    "tenant_sqft": int(lt_sqft) if lt_sqft else None,
+                    "lease_exp_date": lt_exp,
+                    "months_to_exp": lt_months,
+                    "occupancy_pct": occ_pct,
+                    "dscr": dscr,
+                    "maturity_date": maturity_date,
+                    "trust_name": filing["trust_name"],
+                    "source_url": filing["index_url"],
+                }
+            )
 
         stage, severity = _classify_distress(
             pay_code=pay_code,
@@ -463,86 +608,164 @@ def parse_cmbs_filing(
             haircut_pct=haircut_pct,
             dscr=dscr,
         )
-        if severity == 0:
-            continue
 
-        # Stable deterministic ID based on normalized property name + city + state
-        norm_key = re.sub(r"[^a-z0-9]+", "", f"{prop_name}{city}{state}".lower())
-        prop_id = "cmbs_" + hashlib.sha1(norm_key.encode()).hexdigest()[:12]
+        # ---- 3. DISTRESSED PROPERTIES (>= $2M) ----
+        if severity > 0:
+            pay_label = PAYMENT_STATUS_MAP.get(pay_code, (pay_code or "Unknown", 0))[0]
+            workout_label = WORKOUT_STRATEGY_MAP.get(workout_code, "")
+            distressed.append(
+                {
+                    "id": prop_id,
+                    "source": "SEC EDGAR CMBS",
+                    "name": prop_name,
+                    "address": address,
+                    "city": city,
+                    "state": state,
+                    "zip": zip_code,
+                    "property_type": prop_type,
+                    "distress_stage": stage,
+                    "severity": severity,
+                    "loan_balance": round(end_bal, 2),
+                    "original_balance": round(orig_bal, 2),
+                    "coupon_pct": coupon_pct,
+                    "valuation_orig": round(val_orig, 2) if val_orig else None,
+                    "valuation_recent": round(val_recent, 2) if val_recent else None,
+                    "valuation_date": val_date,
+                    "haircut_pct": haircut_pct,
+                    "ara": round(ara, 2) if ara else None,
+                    "occupancy_pct": occ_pct,
+                    "dscr": dscr,
+                    "sqft": int(sqft) if sqft else None,
+                    "year_built": year_built,
+                    "largest_tenant": largest_tenant,
+                    "largest_tenant_pct": lt_pct,
+                    "largest_tenant_exp": lt_exp,
+                    "tenant_cliff_flag": tenant_cliff_flag,
+                    "payment_status": pay_label,
+                    "property_status": PROPERTY_STATUS_MAP.get(prop_status_code, ""),
+                    "workout_strategy": workout_label,
+                    "special_servicer_date": ss_date,
+                    "maturity_date": maturity_date,
+                    "paid_through_date": paid_through,
+                    "servicer": servicer,
+                    "trust_name": filing["trust_name"],
+                    "asset_number": asset_num,
+                    "report_date": report_end or filing["filing_date"],
+                    "filing_date": filing["filing_date"],
+                    "source_url": filing["index_url"],
+                    "last_seen": today_str,
+                }
+            )
 
-        pay_label = PAYMENT_STATUS_MAP.get(pay_code, (pay_code or "Unknown", 0))[0]
-        workout_label = WORKOUT_STRATEGY_MAP.get(workout_code, "")
+        # ---- 4. MATURITY WALL PREDICTOR (performing loans >= $5M maturing in <= 18 months) ----
+        months_to_mat = _months_until(maturity_date, now_utc)
+        if (
+            severity == 0
+            and end_bal >= min_maturity_balance
+            and months_to_mat is not None
+            and 0.0 <= months_to_mat <= 18.0
+        ):
+            stress_score, implied_dscr = _compute_refi_stress(
+                coupon_pct=coupon_pct,
+                dscr=dscr,
+                occ_pct=occ_pct,
+                months_to_mat=months_to_mat,
+                prop_type=prop_type,
+                tenant_cliff=tenant_cliff_flag,
+            )
+            # Only surface loans with meaningful refi stress (>= 30)
+            if stress_score >= 30:
+                maturity_wall.append(
+                    {
+                        "id": "mat_" + prop_id,
+                        "property_id": prop_id,
+                        "name": prop_name,
+                        "address": address,
+                        "city": city,
+                        "state": state,
+                        "zip": zip_code,
+                        "property_type": prop_type,
+                        "loan_balance": round(end_bal, 2),
+                        "coupon_pct": coupon_pct,
+                        "dscr": dscr,
+                        "implied_refi_dscr": implied_dscr,
+                        "occupancy_pct": occ_pct,
+                        "maturity_date": maturity_date,
+                        "months_to_maturity": months_to_mat,
+                        "refi_stress_score": stress_score,
+                        "largest_tenant": largest_tenant,
+                        "largest_tenant_pct": lt_pct,
+                        "largest_tenant_exp": lt_exp,
+                        "tenant_cliff_flag": tenant_cliff_flag,
+                        "servicer": servicer,
+                        "trust_name": filing["trust_name"],
+                        "source_url": filing["index_url"],
+                        "last_seen": today_str,
+                    }
+                )
 
-        results.append(
-            {
-                "id": prop_id,
-                "source": "SEC EDGAR CMBS",
-                "name": prop_name,
-                "address": address,
-                "city": city,
-                "state": state,
-                "zip": zip_code,
-                "property_type": prop_type,
-                "distress_stage": stage,
-                "severity": severity,
-                "loan_balance": round(end_bal, 2),
-                "original_balance": round(orig_bal, 2),
-                "valuation_orig": round(val_orig, 2) if val_orig else None,
-                "valuation_recent": round(val_recent, 2) if val_recent else None,
-                "valuation_date": val_date,
-                "haircut_pct": haircut_pct,
-                "ara": round(ara, 2) if ara else None,
-                "occupancy_pct": occ_pct,
-                "dscr": dscr,
-                "sqft": int(sqft) if sqft else None,
-                "year_built": year_built,
-                "largest_tenant": largest_tenant,
-                "payment_status": pay_label,
-                "property_status": PROPERTY_STATUS_MAP.get(prop_status_code, ""),
-                "workout_strategy": workout_label,
-                "special_servicer_date": ss_date,
-                "maturity_date": maturity_date,
-                "paid_through_date": paid_through,
-                "servicer": servicer,
-                "trust_name": filing["trust_name"],
-                "asset_number": asset_num,
-                "report_date": report_end or filing["filing_date"],
-                "filing_date": filing["filing_date"],
-                "source_url": filing["index_url"],
-                "last_seen": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-            }
-        )
-
-    return results
+    return {
+        "distressed": distressed,
+        "maturity_wall": maturity_wall,
+        "realized_losses": realized_losses,
+        "tenant_cliffs": tenant_cliffs,
+    }
 
 
-def fetch_cmbs_distressed_properties(
-    max_trusts: int = 200,
-    min_balance: float = 10_000_000.0,
+def _dedupe_by_id(items: list[dict[str, Any]], sum_balance: bool = True) -> list[dict[str, Any]]:
+    by_id: dict[str, dict[str, Any]] = {}
+    for item in items:
+        pid = item["id"]
+        if pid not in by_id:
+            if "trust_name" in item:
+                item["trusts"] = [item["trust_name"]]
+            by_id[pid] = item
+        else:
+            existing = by_id[pid]
+            if "trust_name" in item and item["trust_name"] not in existing.get("trusts", []):
+                existing.setdefault("trusts", []).append(item["trust_name"])
+                if sum_balance and "loan_balance" in item and "loan_balance" in existing:
+                    existing["loan_balance"] = round(existing["loan_balance"] + item["loan_balance"], 2)
+                if sum_balance and "original_balance" in item and "original_balance" in existing:
+                    existing["original_balance"] = round(existing["original_balance"] + item["original_balance"], 2)
+            if item.get("severity", 0) > existing.get("severity", 0):
+                existing["severity"] = item["severity"]
+                existing["distress_stage"] = item["distress_stage"]
+            if item.get("refi_stress_score", 0) > existing.get("refi_stress_score", 0):
+                existing["refi_stress_score"] = item["refi_stress_score"]
+    return list(by_id.values())
+
+
+def fetch_cmbs_bundle(
+    max_trusts: int = 250,
+    min_balance: float = 2_000_000.0,
     cache_path: Path | None = None,
     lookback_days: int = 25,
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Discover and parse recent CMBS filings, skipping already-parsed accessions."""
+    ignore_cache: bool = False,
+) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
+    """Discover and parse CMBS filings into all 4 datasets."""
     filings = discover_recent_cmbs_filings(
         max_filings=max_trusts, pages=3, lookback_days=lookback_days
     )
 
     parsed_cache: dict[str, str] = {}
-    if cache_path and cache_path.exists():
+    if not ignore_cache and cache_path and cache_path.exists():
         try:
             parsed_cache = json.loads(cache_path.read_text(encoding="utf-8"))
         except Exception:
             parsed_cache = {}
 
-    to_fetch = [
-        f for f in filings if f"{f['cik']}:{f['accession']}" not in parsed_cache
-    ]
+    to_fetch = [f for f in filings if f"{f['cik']}:{f['accession']}" not in parsed_cache]
 
-    by_id: dict[str, dict[str, Any]] = {}
+    raw_distressed: list[dict[str, Any]] = []
+    raw_maturity: list[dict[str, Any]] = []
+    raw_losses: list[dict[str, Any]] = []
+    raw_cliffs: list[dict[str, Any]] = []
+
     trusts_parsed = 0
     cmbs_xml_count = 0
 
-    def _worker(filing: dict[str, str]) -> tuple[dict[str, str], list[dict[str, Any]]]:
+    def _worker(filing: dict[str, str]) -> tuple[dict[str, str], dict[str, list[dict[str, Any]]]]:
         time.sleep(0.12)
         return filing, parse_cmbs_filing(filing, min_balance=min_balance)
 
@@ -550,54 +773,56 @@ def fetch_cmbs_distressed_properties(
         futures = [pool.submit(_worker, f) for f in to_fetch]
         for fut in as_completed(futures):
             try:
-                filing, props = fut.result()
+                filing, bundle = fut.result()
             except Exception:
                 continue
             trusts_parsed += 1
             parsed_cache[f"{filing['cik']}:{filing['accession']}"] = filing["filing_date"]
-            if props:
+            if any(bundle.values()):
                 cmbs_xml_count += 1
-            for p in props:
-                pid = p["id"]
-                if pid not in by_id:
-                    p["trusts"] = [p["trust_name"]]
-                    by_id[pid] = p
-                else:
-                    existing = by_id[pid]
-                    if p["trust_name"] not in existing["trusts"]:
-                        existing["trusts"].append(p["trust_name"])
-                        existing["loan_balance"] = round(
-                            existing["loan_balance"] + p["loan_balance"], 2
-                        )
-                        existing["original_balance"] = round(
-                            existing["original_balance"] + p["original_balance"], 2
-                        )
-                    if p["severity"] > existing["severity"]:
-                        existing["severity"] = p["severity"]
-                        existing["distress_stage"] = p["distress_stage"]
-                    if p["report_date"] > existing["report_date"]:
-                        existing["report_date"] = p["report_date"]
-                        if p["valuation_recent"]:
-                            existing["valuation_recent"] = p["valuation_recent"]
-                            existing["haircut_pct"] = p["haircut_pct"]
+            raw_distressed.extend(bundle["distressed"])
+            raw_maturity.extend(bundle["maturity_wall"])
+            raw_losses.extend(bundle["realized_losses"])
+            raw_cliffs.extend(bundle["tenant_cliffs"])
 
     if cache_path:
-        # Keep only the most recent 1500 accession keys
         if len(parsed_cache) > 1500:
             items = sorted(parsed_cache.items(), key=lambda kv: kv[1], reverse=True)[:1500]
             parsed_cache = dict(items)
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(json.dumps(parsed_cache, indent=2), encoding="utf-8")
 
-    properties = sorted(
-        by_id.values(),
+    distressed = sorted(
+        _dedupe_by_id(raw_distressed, sum_balance=True),
         key=lambda x: (-x["severity"], -x["loan_balance"]),
     )
+    maturity_wall = sorted(
+        _dedupe_by_id(raw_maturity, sum_balance=True),
+        key=lambda x: (-x["refi_stress_score"], x["months_to_maturity"], -x["loan_balance"]),
+    )
+    realized_losses = sorted(
+        _dedupe_by_id(raw_losses, sum_balance=False),
+        key=lambda x: (x["liquidation_date"], x["realized_loss"]),
+        reverse=True,
+    )
+    tenant_cliffs = sorted(
+        _dedupe_by_id(raw_cliffs, sum_balance=True),
+        key=lambda x: (x["months_to_exp"], -x["loan_balance"]),
+    )
+
     meta = {
         "filings_discovered": len(filings),
         "filings_cached_skipped": len(filings) - len(to_fetch),
         "trusts_scanned": trusts_parsed,
-        "cmbs_trusts_with_distress": cmbs_xml_count,
-        "properties_extracted": len(properties),
+        "cmbs_trusts_with_data": cmbs_xml_count,
+        "distressed_count": len(distressed),
+        "maturity_wall_count": len(maturity_wall),
+        "realized_losses_count": len(realized_losses),
+        "tenant_cliffs_count": len(tenant_cliffs),
     }
-    return properties, meta
+    return {
+        "distressed": distressed,
+        "maturity_wall": maturity_wall,
+        "realized_losses": realized_losses,
+        "tenant_cliffs": tenant_cliffs,
+    }, meta

@@ -1,10 +1,12 @@
-/* CRE Distress Radar — Frontend Logic */
+/* CRE Distress Radar — Full Institutional Alpha Terminal */
 
 const state = {
   latest: null,
   changes: null,
   activeTab: 'changes',
   changeType: 'all',
+  maturitySub: 'wall',
+  tickerSector: 'all',
   newsStage: 'all',
   sortField: 'loan_balance',
   sortDir: 'desc',
@@ -23,6 +25,13 @@ const fmtMoney = (n) => {
 };
 
 const fmtInt = (n) => (n === null || n === undefined ? '—' : Number(n).toLocaleString());
+
+const fmtHaircut = (h) => {
+  if (h === null || h === undefined) return '—';
+  if (h > 0) return `-${h}%`;
+  if (h < 0) return `+${Math.abs(h)}%`;
+  return '0%';
+};
 
 const escapeHtml = (str) =>
   String(str ?? '')
@@ -43,10 +52,20 @@ const changeTypeLabel = (t) => {
     status_escalation: ['Escalation', 'badge-red'],
     valuation_cut: ['Valuation Cut', 'badge-amber'],
     special_servicing: ['Special Servicing', 'badge-amber'],
-    new_headline: ['Distress Wire', 'badge-purple'],
+    new_headline: ['Wire / Auction', 'badge-purple'],
   };
   return map[t] || [t, 'badge-muted'];
 };
+
+function matchesLoanBand(bal, band) {
+  const v = bal || 0;
+  if (band === 'direct') return v >= 2_000_000 && v < 10_000_000;
+  if (band === '10m') return v >= 10_000_000;
+  if (band === '25m') return v >= 25_000_000;
+  if (band === '50m') return v >= 50_000_000;
+  if (band === '100m') return v >= 100_000_000;
+  return true;
+}
 
 function saveWatchlist() {
   localStorage.setItem('cre_watchlist', JSON.stringify([...state.watchlist]));
@@ -62,9 +81,7 @@ function toggleWatch(propId, e) {
   }
   saveWatchlist();
   renderPropertiesTable();
-  if (state.selectedPropertyId === propId) {
-    updateDrawerStarBtn(propId);
-  }
+  if (state.selectedPropertyId === propId) updateDrawerStarBtn(propId);
 }
 
 async function init() {
@@ -81,7 +98,7 @@ async function init() {
   } catch (err) {
     document.getElementById('updatedText').textContent = 'Data not loaded yet';
     document.getElementById('changesContainer').innerHTML =
-      `<div class="empty-state">Could not load <code>docs/data/latest.json</code>. Run <code>python3 scripts/update_data.py</code> or serve via HTTP / GitHub Pages.</div>`;
+      `<div class="empty-state">Could not load <code>docs/data/latest.json</code>. Run <code>python3 scripts/update_data.py</code>.</div>`;
     return;
   }
 
@@ -89,6 +106,9 @@ async function init() {
   populateFilterDropdowns();
   renderChanges();
   renderPropertiesTable();
+  renderMaturityTab();
+  renderLossesTab();
+  renderTickersTab();
   renderNews();
 }
 
@@ -98,15 +118,24 @@ function renderHeaderAndKpis() {
   document.getElementById('updatedText').textContent = `Updated ${dt}`;
 
   document.getElementById('kpiDebt').textContent = fmtMoney(kpis.total_distressed_debt);
-  document.getElementById('kpiProps').textContent = fmtInt(kpis.total_properties);
+  document.getElementById('kpiDebtSub').textContent = `${fmtInt(kpis.total_properties)} distressed CMBS loans ≥ $2M`;
+  document.getElementById('kpiDirect').textContent = fmtInt(kpis.direct_deals_count ?? 0);
   document.getElementById('kpiCritical').textContent = fmtInt(kpis.foreclosure_reo_count);
-  document.getElementById('kpiHaircut').textContent =
-    kpis.avg_valuation_haircut_pct > 0 ? `-${kpis.avg_valuation_haircut_pct}%` : '—';
+  document.getElementById('kpiHaircutSub').textContent =
+    kpis.avg_valuation_haircut_pct > 0 ? `Avg haircut: -${kpis.avg_valuation_haircut_pct}%` : 'Highest severity tier';
+
+  document.getElementById('kpiRecovery').textContent =
+    kpis.avg_recovery_cents ? `${kpis.avg_recovery_cents}¢` : '—';
+  document.getElementById('kpiMaturity').textContent = fmtMoney(kpis.maturity_wall_debt ?? 0);
+  document.getElementById('kpiMaturitySub').textContent = `${fmtInt(kpis.maturity_wall_count ?? 0)} loans · ${fmtInt(kpis.tenant_cliffs_count ?? 0)} tenant cliffs`;
 
   const todayChanges = state.changes?.today_count ?? kpis.new_changes_today ?? 0;
   document.getElementById('kpiChanges').textContent = `+${todayChanges}`;
   document.getElementById('changesBadge').textContent = todayChanges;
   document.getElementById('propsBadge').textContent = kpis.total_properties;
+  document.getElementById('maturityBadge').textContent = (kpis.maturity_wall_count ?? 0) + (kpis.tenant_cliffs_count ?? 0);
+  document.getElementById('lossesBadge').textContent = kpis.realized_losses_count ?? 0;
+  document.getElementById('tickersBadge').textContent = (state.latest.public_tickers || []).length;
   document.getElementById('newsBadge').textContent = kpis.news_count;
 }
 
@@ -123,6 +152,11 @@ function populateFilterDropdowns() {
   document.getElementById('propStageFilter').innerHTML =
     '<option value="all">All Distress Stages</option>' +
     stages.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+
+  const lossTypes = [...new Set((state.latest.realized_losses || []).map((l) => l.property_type).filter(Boolean))].sort();
+  document.getElementById('lossTypeFilter').innerHTML =
+    '<option value="all">All Property Types</option>' +
+    lossTypes.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
 }
 
 function switchTab(tabName) {
@@ -158,11 +192,10 @@ function renderChanges() {
   });
 
   if (!filtered.length) {
-    container.innerHTML = `<div class="empty-state">No changes match your filter yet. Daily runs automatically log new distressed filings, escalations, and appraisal cuts here.</div>`;
+    container.innerHTML = `<div class="empty-state">No changes match your filter yet. Daily runs log new filings, escalations, and appraisal cuts here.</div>`;
     return;
   }
 
-  // Group by date
   const byDate = {};
   for (const c of filtered) {
     const d = c.date || 'Unknown';
@@ -232,7 +265,8 @@ function renderMapMarkers() {
 
   const typeFilter = document.getElementById('mapTypeFilter').value;
   const stageFilter = document.getElementById('mapStageFilter').value;
-  const minLoan = Number(document.getElementById('mapMinLoanFilter').value || 0);
+  const loanBand = document.getElementById('mapLoanBandFilter').value;
+  const showMaturity = document.getElementById('mapShowMaturity').checked;
   const showNews = document.getElementById('mapShowNews').checked;
 
   let count = 0;
@@ -240,13 +274,13 @@ function renderMapMarkers() {
   for (const p of state.latest.properties || []) {
     if (p.lat == null || p.lon == null) continue;
     if (typeFilter !== 'all' && p.property_type !== typeFilter) continue;
-    if ((p.loan_balance || 0) < minLoan) continue;
+    if (!matchesLoanBand(p.loan_balance, loanBand)) continue;
     if (stageFilter === 'critical' && p.severity < 5) continue;
     if (stageFilter === 'high' && (p.severity < 3 || p.severity >= 5)) continue;
     if (stageFilter === 'watch' && p.severity >= 3) continue;
 
     const color = p.severity >= 5 ? '#ef4444' : p.severity >= 3 ? '#f59e0b' : '#38bdf8';
-    const radius = Math.max(6, Math.min(20, Math.sqrt((p.loan_balance || 10e6) / 1e6) * 1.15));
+    const radius = Math.max(5, Math.min(20, Math.sqrt((p.loan_balance || 2e6) / 1e6) * 1.15));
 
     const marker = L.circleMarker([p.lat, p.lon], {
       radius,
@@ -257,27 +291,49 @@ function renderMapMarkers() {
       fillOpacity: 0.72,
     });
 
-    const haircutTxt =
-      p.haircut_pct == null
-        ? '—'
-        : p.haircut_pct > 0
-        ? `-${p.haircut_pct}%`
-        : p.haircut_pct < 0
-        ? `+${Math.abs(p.haircut_pct)}%`
-        : '0%';
     marker.bindPopup(`
       <div class="popup-title">${escapeHtml(p.name)}</div>
       <div class="popup-meta">${escapeHtml(p.city)}, ${escapeHtml(p.state)} · ${escapeHtml(p.property_type)}</div>
       <div class="popup-stats">
         <strong>Stage:</strong> ${escapeHtml(p.distress_stage)}<br/>
         <strong>Loan Balance:</strong> ${fmtMoney(p.loan_balance)}<br/>
-        <strong>Appraisal Haircut:</strong> ${haircutTxt}<br/>
+        <strong>Appraisal Haircut:</strong> ${fmtHaircut(p.haircut_pct)}<br/>
         <strong>DSCR / Occ:</strong> ${p.dscr ?? '—'}x / ${p.occupancy_pct != null ? p.occupancy_pct + '%' : '—'}
       </div>
       <button class="link-btn" onclick="openDrawer('${p.id}')">Open Full Details →</button>
     `);
     marker.addTo(state.markerLayer);
     count++;
+  }
+
+  if (showMaturity) {
+    for (const m of state.latest.maturity_wall || []) {
+      if (m.lat == null || m.lon == null) continue;
+      if (typeFilter !== 'all' && m.property_type !== typeFilter) continue;
+      if (!matchesLoanBand(m.loan_balance, loanBand)) continue;
+      const radius = Math.max(5, Math.min(16, Math.sqrt((m.loan_balance || 5e6) / 1e6) * 1.0));
+      const marker = L.circleMarker([m.lat, m.lon], {
+        radius,
+        fillColor: '#10b981',
+        color: '#d1fae5',
+        weight: 1,
+        opacity: 0.9,
+        fillOpacity: 0.68,
+      });
+      marker.bindPopup(`
+        <div class="popup-title">${escapeHtml(m.name)}</div>
+        <div class="popup-meta">Maturity Wall · ${escapeHtml(m.city)}, ${escapeHtml(m.state)} · ${escapeHtml(m.property_type)}</div>
+        <div class="popup-stats">
+          <strong>Loan Balance:</strong> ${fmtMoney(m.loan_balance)}<br/>
+          <strong>Matures:</strong> ${escapeHtml(m.maturity_date)} (${m.months_to_maturity} mo)<br/>
+          <strong>Coupon → 6.75% DSCR:</strong> ${m.coupon_pct ?? '—'}% → ${m.implied_refi_dscr ?? '—'}x<br/>
+          <strong>Refi Stress Score:</strong> ${m.refi_stress_score}/100
+        </div>
+        <a class="link-btn" href="${escapeHtml(m.source_url)}" target="_blank" rel="noopener">SEC Filing ↗</a>
+      `);
+      marker.addTo(state.markerLayer);
+      count++;
+    }
   }
 
   if (showNews) {
@@ -310,14 +366,14 @@ function renderPropertiesTable() {
   const q = (document.getElementById('propSearch').value || '').trim().toLowerCase();
   const typeFilter = document.getElementById('propTypeFilter').value;
   const stageFilter = document.getElementById('propStageFilter').value;
-  const minLoan = Number(document.getElementById('propMinLoanFilter').value || 0);
+  const loanBand = document.getElementById('propLoanBandFilter').value;
   const watchOnly = document.getElementById('propWatchlistOnly').checked;
 
   let rows = (state.latest.properties || []).filter((p) => {
     if (watchOnly && !state.watchlist.has(p.id)) return false;
     if (typeFilter !== 'all' && p.property_type !== typeFilter) return false;
     if (stageFilter !== 'all' && p.distress_stage !== stageFilter) return false;
-    if ((p.loan_balance || 0) < minLoan) return false;
+    if (!matchesLoanBand(p.loan_balance, loanBand)) return false;
     if (q) {
       const hay = `${p.name} ${p.address} ${p.city} ${p.state} ${p.largest_tenant} ${(p.trusts || []).join(' ')}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -349,10 +405,11 @@ function renderPropertiesTable() {
         p.haircut_pct != null && p.haircut_pct > 0
           ? `<span style="color:#f87171;font-weight:600">-${p.haircut_pct}%</span>`
           : p.haircut_pct != null
-          ? `<span style="color:#6ee7b7">${p.haircut_pct > 0 ? '-' : '+'}${Math.abs(p.haircut_pct)}%</span>`
+          ? `<span style="color:#6ee7b7">${fmtHaircut(p.haircut_pct)}</span>`
           : '—';
       const dscrTxt = p.dscr != null ? `${p.dscr}x` : '—';
       const occTxt = p.occupancy_pct != null ? `${p.occupancy_pct}%` : '—';
+      const cliffBadge = p.tenant_cliff_flag ? ` <span class="badge badge-red">Tenant Cliff</span>` : '';
 
       return `
         <tr onclick="openDrawer('${p.id}')">
@@ -362,7 +419,7 @@ function renderPropertiesTable() {
             </button>
           </td>
           <td>
-            <div class="prop-name">${escapeHtml(p.name)}</div>
+            <div class="prop-name">${escapeHtml(p.name)}${cliffBadge}</div>
             <div class="prop-addr">${escapeHtml(p.address || '')}${p.largest_tenant ? ` · Tenant: ${escapeHtml(p.largest_tenant)}` : ''}</div>
           </td>
           <td><span class="badge badge-muted">${escapeHtml(p.property_type)}</span></td>
@@ -378,7 +435,204 @@ function renderPropertiesTable() {
     .join('');
 }
 
-/* ---------- TAB 4: DISTRESS WIRE (NEWS) ---------- */
+/* ---------- TAB 4: MATURITY WALL & TENANT CLIFFS ---------- */
+function renderMaturityTab() {
+  if (!state.latest) return;
+  const q = (document.getElementById('maturitySearch').value || '').trim().toLowerCase();
+  const isWall = state.maturitySub === 'wall';
+
+  document.getElementById('maturityWallView').classList.toggle('hidden', !isWall);
+  document.getElementById('tenantCliffsView').classList.toggle('hidden', isWall);
+
+  if (isWall) {
+    const rows = (state.latest.maturity_wall || []).filter((m) => {
+      if (!q) return true;
+      return `${m.name} ${m.city} ${m.state} ${m.property_type} ${m.trust_name} ${m.largest_tenant}`.toLowerCase().includes(q);
+    });
+    document.getElementById('maturityCountLabel').textContent = `${rows.length} maturing loans`;
+    const tbody = document.getElementById('maturityTbody');
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:36px;color:var(--text-muted)">No refi-stressed maturing loans match your filter.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows
+      .map((m) => {
+        const s = m.refi_stress_score || 0;
+        const barColor = s >= 70 ? '#ef4444' : s >= 50 ? '#f59e0b' : '#38bdf8';
+        const dscrColor = m.implied_refi_dscr != null && m.implied_refi_dscr < 1.0 ? '#f87171' : '#fcd34d';
+        return `
+          <tr>
+            <td>
+              <div class="prop-name">${escapeHtml(m.name)}${m.tenant_cliff_flag ? ' <span class="badge badge-red">Cliff</span>' : ''}</div>
+              <div class="prop-addr">${escapeHtml(m.trust_name || '')}</div>
+            </td>
+            <td><span class="badge badge-muted">${escapeHtml(m.property_type)}</span></td>
+            <td>${escapeHtml(m.city)}, ${escapeHtml(m.state)}</td>
+            <td class="num mono" style="font-weight:600">${fmtMoney(m.loan_balance)}</td>
+            <td class="num mono">${escapeHtml(m.maturity_date)}<div class="prop-addr">${m.months_to_maturity} mo</div></td>
+            <td class="num mono">
+              ${m.coupon_pct != null ? m.coupon_pct + '%' : '—'} →
+              <span style="color:${dscrColor};font-weight:600">${m.implied_refi_dscr != null ? m.implied_refi_dscr + 'x' : '—'}</span>
+              <div class="prop-addr">Curr DSCR: ${m.dscr ?? '—'}x</div>
+            </td>
+            <td class="num mono">${m.occupancy_pct != null ? m.occupancy_pct + '%' : '—'}</td>
+            <td>
+              <div class="stress-wrap">
+                <div class="stress-bar"><div class="stress-fill" style="width:${s}%;background:${barColor}"></div></div>
+                <span class="mono" style="font-size:12px;font-weight:600">${s}</span>
+              </div>
+            </td>
+            <td><a class="link-btn" href="${escapeHtml(m.source_url)}" target="_blank" rel="noopener">EDGAR ↗</a></td>
+          </tr>
+        `;
+      })
+      .join('');
+  } else {
+    const rows = (state.latest.tenant_cliffs || []).filter((c) => {
+      if (!q) return true;
+      return `${c.name} ${c.city} ${c.state} ${c.largest_tenant} ${c.property_type}`.toLowerCase().includes(q);
+    });
+    document.getElementById('maturityCountLabel').textContent = `${rows.length} anchor tenant cliffs`;
+    const tbody = document.getElementById('cliffsTbody');
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:36px;color:var(--text-muted)">No anchor tenant cliffs match your filter.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows
+      .map((c) => {
+        const expColor = c.months_to_exp <= 6 ? '#f87171' : '#fcd34d';
+        return `
+          <tr>
+            <td>
+              <div class="prop-name">${escapeHtml(c.name)}</div>
+              <div class="prop-addr">${escapeHtml(c.trust_name || '')}</div>
+            </td>
+            <td><span class="badge badge-muted">${escapeHtml(c.property_type)}</span></td>
+            <td>${escapeHtml(c.city)}, ${escapeHtml(c.state)}</td>
+            <td class="num mono" style="font-weight:600">${fmtMoney(c.loan_balance)}</td>
+            <td style="font-weight:600">${escapeHtml(c.largest_tenant)}</td>
+            <td class="num mono"><span class="badge badge-red">${c.tenant_pct}%</span></td>
+            <td class="num mono" style="color:${expColor};font-weight:600">${escapeHtml(c.lease_exp_date)}<div class="prop-addr">${c.months_to_exp} mo</div></td>
+            <td class="num mono">${c.dscr ?? '—'}x / ${c.occupancy_pct != null ? c.occupancy_pct + '%' : '—'}</td>
+            <td><a class="link-btn" href="${escapeHtml(c.source_url)}" target="_blank" rel="noopener">EDGAR ↗</a></td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
+}
+
+/* ---------- TAB 5: REALIZED LOSSES & CLEARING PRICES ---------- */
+function renderLossesTab() {
+  if (!state.latest) return;
+  const benches = state.latest.clearing_benchmarks || [];
+  document.getElementById('benchmarksGrid').innerHTML = benches.length
+    ? benches
+        .map((b) => {
+          const color = b.weighted_recovery_cents < 50 ? '#f87171' : b.weighted_recovery_cents < 75 ? '#fbbf24' : '#34d399';
+          return `
+            <div class="bench-card">
+              <div class="bench-type">${escapeHtml(b.property_type)} · ${b.count} liquidations</div>
+              <div class="bench-cents mono" style="color:${color}">${b.weighted_recovery_cents}¢ <small>/ $1</small></div>
+              <div class="bench-meta">
+                Weighted Loss Severity: <strong>${b.weighted_loss_severity_pct}%</strong><br/>
+                Total Trust Loss: ${fmtMoney(b.total_loss)} on ${fmtMoney(b.orig_debt)}
+              </div>
+            </div>
+          `;
+        })
+        .join('')
+    : `<div class="empty-state">No realized CMBS losses extracted yet.</div>`;
+
+  const q = (document.getElementById('lossSearch').value || '').trim().toLowerCase();
+  const typeFilter = document.getElementById('lossTypeFilter').value;
+  const rows = (state.latest.realized_losses || []).filter((l) => {
+    if (typeFilter !== 'all' && l.property_type !== typeFilter) return false;
+    if (q && !`${l.name} ${l.city} ${l.state} ${l.trust_name} ${l.liquidation_type}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  document.getElementById('lossCountLabel').textContent = `${rows.length} liquidations`;
+  const tbody = document.getElementById('lossesTbody');
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:36px;color:var(--text-muted)">No liquidated loans match your filter.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows
+    .map((l) => {
+      const recColor = l.recovery_cents < 50 ? '#f87171' : l.recovery_cents < 75 ? '#fbbf24' : '#34d399';
+      return `
+        <tr>
+          <td>
+            <div class="prop-name">${escapeHtml(l.name)}</div>
+            <div class="prop-addr">${escapeHtml(l.trust_name || '')} · <a class="link-btn" href="${escapeHtml(l.source_url)}" target="_blank" rel="noopener">EDGAR ↗</a></div>
+          </td>
+          <td><span class="badge badge-muted">${escapeHtml(l.property_type)}</span></td>
+          <td>${escapeHtml(l.city)}, ${escapeHtml(l.state)}</td>
+          <td><span class="badge badge-muted">${escapeHtml(l.liquidation_type)}</span></td>
+          <td class="num mono">${fmtMoney(l.original_balance)}</td>
+          <td class="num mono" style="color:#f87171;font-weight:600">-${fmtMoney(l.realized_loss)}</td>
+          <td class="num mono">${l.loss_severity_pct}%</td>
+          <td class="num mono" style="color:${recColor};font-weight:700">${l.recovery_cents}¢</td>
+          <td class="mono" style="font-size:12px;color:var(--text-muted)">${escapeHtml(l.liquidation_date)}</td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+/* ---------- TAB 6: PUBLIC CRE TICKERS ---------- */
+function renderTickersTab() {
+  if (!state.latest) return;
+  const q = (document.getElementById('tickerSearch').value || '').trim().toLowerCase();
+  const rows = (state.latest.public_tickers || []).filter((t) => {
+    if (state.tickerSector !== 'all' && t.sector !== state.tickerSector) return false;
+    if (q && !`${t.ticker} ${t.name} ${t.sector}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const grid = document.getElementById('tickersGrid');
+  if (!rows.length) {
+    grid.innerHTML = `<div class="empty-state">No public CRE tickers match your filter.</div>`;
+    return;
+  }
+
+  grid.innerHTML = rows
+    .map((t) => {
+      const filingsHtml = (t.recent_filings || [])
+        .map(
+          (f) => `
+          <a class="filing-row ${f.is_alert ? 'alert-row' : ''}" href="${escapeHtml(f.url)}" target="_blank" rel="noopener">
+            <span class="badge ${f.is_alert ? 'badge-red' : 'badge-muted'}">${escapeHtml(f.form)}</span>
+            <span class="filing-items">${escapeHtml((f.items || []).join(', ') || 'Periodic / Event Filing')}</span>
+            <span class="mono" style="font-size:11px;color:var(--text-dim)">${escapeHtml(f.date)}</span>
+          </a>
+        `
+        )
+        .join('');
+
+      return `
+        <article class="ticker-card ${t.has_distress_item ? 'alert-border' : ''}">
+          <div class="ticker-head">
+            <div>
+              <div class="ticker-sym mono">${escapeHtml(t.ticker)} ${t.has_distress_item ? '<span class="badge badge-red">8-K Distress Item</span>' : ''}</div>
+              <div class="ticker-name">${escapeHtml(t.name)}</div>
+            </div>
+            <span class="badge badge-muted">${escapeHtml(t.sector)}</span>
+          </div>
+          <div class="filing-list">${filingsHtml || '<span class="meta-text">No 8-K/10-Q/10-K in last 90 days</span>'}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px">
+            <span class="meta-text mono">CIK ${escapeHtml(t.cik)}</span>
+            <a class="link-btn" href="${escapeHtml(t.edgar_page)}" target="_blank" rel="noopener">All SEC Filings ↗</a>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
+/* ---------- TAB 7: DISTRESS WIRE & AUCTIONS ---------- */
 function renderNews() {
   const container = document.getElementById('newsContainer');
   const items = state.latest?.news || [];
@@ -394,17 +648,18 @@ function renderNews() {
   });
 
   if (!filtered.length) {
-    container.innerHTML = `<div class="empty-state">No distress wire articles match your filter.</div>`;
+    container.innerHTML = `<div class="empty-state">No distress wire or auction articles match your filter.</div>`;
     return;
   }
 
   container.innerHTML = filtered
     .map((n) => {
       const loc = [n.city, n.state].filter(Boolean).join(', ');
+      const stageBadge = n.stage === 'Auction / Note Sale' ? 'badge-emerald' : 'badge-purple';
       return `
         <article class="news-card">
           <div class="news-top">
-            <span class="badge badge-purple">${escapeHtml(n.stage)}</span>
+            <span class="badge ${stageBadge}">${escapeHtml(n.stage)}</span>
             ${n.amount ? `<span class="badge badge-amber mono">${fmtMoney(n.amount)}</span>` : ''}
             ${loc ? `<span class="badge badge-muted">${escapeHtml(loc)}</span>` : ''}
           </div>
@@ -436,15 +691,12 @@ window.openDrawer = function (propId) {
   document.getElementById('drawerBadges').innerHTML = `
     <span class="badge ${severityBadgeClass(prop.severity)}">${escapeHtml(prop.distress_stage)}</span>
     <span class="badge badge-muted">${escapeHtml(prop.property_type)}</span>
-    <span class="badge badge-muted">${escapeHtml(prop.source)}</span>
+    ${prop.tenant_cliff_flag ? '<span class="badge badge-red">Anchor Tenant Cliff</span>' : ''}
   `;
   document.getElementById('drawerTitle').textContent = prop.name;
   document.getElementById('drawerAddress').textContent =
     [prop.address, prop.city, prop.state, prop.zip].filter(Boolean).join(', ');
   updateDrawerStarBtn(propId);
-
-  const haircutStr =
-    prop.haircut_pct != null ? `${prop.haircut_pct > 0 ? '-' : '+'}${Math.abs(prop.haircut_pct)}%` : '—';
 
   document.getElementById('drawerBody').innerHTML = `
     <div class="detail-grid">
@@ -453,12 +705,12 @@ window.openDrawer = function (propId) {
         <span class="mono">${fmtMoney(prop.loan_balance)}</span>
       </div>
       <div class="detail-box">
-        <label>Original Balance</label>
-        <span class="mono">${fmtMoney(prop.original_balance)}</span>
+        <label>Coupon / Orig Balance</label>
+        <span class="mono">${prop.coupon_pct != null ? prop.coupon_pct + '%' : '—'} · ${fmtMoney(prop.original_balance)}</span>
       </div>
       <div class="detail-box">
         <label>Latest Valuation</label>
-        <span class="mono">${fmtMoney(prop.valuation_recent)} (${haircutStr})</span>
+        <span class="mono">${fmtMoney(prop.valuation_recent)} (${fmtHaircut(prop.haircut_pct)})</span>
       </div>
       <div class="detail-box">
         <label>Securitization Valuation</label>
@@ -486,10 +738,11 @@ window.openDrawer = function (propId) {
     </div>
 
     <div class="detail-section">
-      <h3>Asset Profile</h3>
+      <h3>Asset &amp; Tenant Profile</h3>
       <div class="kv-row"><span class="k">Net Rentable Sq Ft</span><span class="v mono">${fmtInt(prop.sqft)}</span></div>
       <div class="kv-row"><span class="k">Year Built</span><span class="v mono">${escapeHtml(prop.year_built || '—')}</span></div>
-      <div class="kv-row"><span class="k">Largest Tenant</span><span class="v">${escapeHtml(prop.largest_tenant || '—')}</span></div>
+      <div class="kv-row"><span class="k">Largest Tenant</span><span class="v">${escapeHtml(prop.largest_tenant || '—')}${prop.largest_tenant_pct ? ` (${prop.largest_tenant_pct}%)` : ''}</span></div>
+      <div class="kv-row"><span class="k">Anchor Lease Expiration</span><span class="v mono">${escapeHtml(prop.largest_tenant_exp || '—')}</span></div>
       <div class="kv-row"><span class="k">CMBS Trust(s)</span><span class="v">${escapeHtml((prop.trusts || [prop.trust_name]).join(', '))}</span></div>
       <div class="kv-row"><span class="k">Latest Report Date</span><span class="v mono">${escapeHtml(prop.report_date || '—')}</span></div>
     </div>
@@ -517,6 +770,13 @@ function bindEvents() {
   });
 
   document.getElementById('kpiChangesCard').addEventListener('click', () => switchTab('changes'));
+  document.getElementById('kpiRecoveryCard').addEventListener('click', () => switchTab('losses'));
+  document.getElementById('kpiMaturityCard').addEventListener('click', () => switchTab('maturity'));
+  document.getElementById('kpiDirectCard').addEventListener('click', () => {
+    switchTab('properties');
+    document.getElementById('propLoanBandFilter').value = 'direct';
+    renderPropertiesTable();
+  });
 
   document.getElementById('watchlistQuickBtn').addEventListener('click', () => {
     switchTab('properties');
@@ -537,12 +797,12 @@ function bindEvents() {
   document.getElementById('changeSearch').addEventListener('input', renderChanges);
 
   // Map filters
-  ['mapTypeFilter', 'mapStageFilter', 'mapMinLoanFilter', 'mapShowNews'].forEach((id) => {
+  ['mapTypeFilter', 'mapStageFilter', 'mapLoanBandFilter', 'mapShowMaturity', 'mapShowNews'].forEach((id) => {
     document.getElementById(id).addEventListener('change', renderMapMarkers);
   });
 
-  // Table filters & sorting
-  ['propSearch', 'propTypeFilter', 'propStageFilter', 'propMinLoanFilter', 'propWatchlistOnly'].forEach((id) => {
+  // Properties filters & sorting
+  ['propSearch', 'propTypeFilter', 'propStageFilter', 'propLoanBandFilter', 'propWatchlistOnly'].forEach((id) => {
     const ev = id === 'propSearch' ? 'input' : 'change';
     document.getElementById(id).addEventListener(ev, renderPropertiesTable);
   });
@@ -553,11 +813,37 @@ function bindEvents() {
         state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
       } else {
         state.sortField = f;
-        state.sortDir = typeof f === 'string' && ['name', 'property_type', 'state'].includes(f) ? 'asc' : 'desc';
+        state.sortDir = ['name', 'property_type', 'state'].includes(f) ? 'asc' : 'desc';
       }
       renderPropertiesTable();
     });
   });
+
+  // Maturity Wall / Tenant Cliffs
+  document.querySelectorAll('#maturitySubPills .pill').forEach((p) => {
+    p.addEventListener('click', () => {
+      document.querySelectorAll('#maturitySubPills .pill').forEach((x) => x.classList.remove('active'));
+      p.classList.add('active');
+      state.maturitySub = p.dataset.sub;
+      renderMaturityTab();
+    });
+  });
+  document.getElementById('maturitySearch').addEventListener('input', renderMaturityTab);
+
+  // Realized Losses
+  document.getElementById('lossSearch').addEventListener('input', renderLossesTab);
+  document.getElementById('lossTypeFilter').addEventListener('change', renderLossesTab);
+
+  // Public Tickers
+  document.querySelectorAll('#tickerSectorPills .pill').forEach((p) => {
+    p.addEventListener('click', () => {
+      document.querySelectorAll('#tickerSectorPills .pill').forEach((x) => x.classList.remove('active'));
+      p.classList.add('active');
+      state.tickerSector = p.dataset.sector;
+      renderTickersTab();
+    });
+  });
+  document.getElementById('tickerSearch').addEventListener('input', renderTickersTab);
 
   // News filters
   document.querySelectorAll('#newsStagePills .pill').forEach((p) => {

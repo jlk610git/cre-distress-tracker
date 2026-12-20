@@ -24,8 +24,10 @@ BING_QUERIES = [
     ("Bing: Special Servicing", "commercial mortgage special servicing"),
     ("Bing: CRE Receivership", "commercial real estate receivership"),
     ("Bing: UCC Foreclosure", "UCC foreclosure real estate"),
-    ("Bing: Deed in Lieu", "deed in lieu office OR hotel OR mall"),
-    ("Bing: Trophy Distress", "landmark tower foreclosure OR default"),
+    ("Bing: Commercial Auctions", "Ten-X OR RealINSIGHT OR Crexi commercial auction"),
+    ("Bing: Distressed Note Sale", "commercial mortgage note sale distressed"),
+    ("Bing: CRE Chapter 11", "Chapter 11 bankruptcy office tower OR hotel OR mall"),
+    ("Bing: REIT / mREIT Distress", "BXMT OR KREF OR VNO OR SLG OR BXP foreclosure OR impairment OR default"),
 ]
 
 TRADE_FEEDS = [
@@ -64,12 +66,13 @@ DISTRESS_KEYWORDS = (
 )
 
 STAGE_RULES = [
-    ("Foreclosure", ("foreclos", "seize", "auction", "sheriff sale", "courthouse")),
+    ("Auction / Note Sale", ("ten-x", "realinsight", "crexi", "note sale", "auction", "sheriff sale")),
+    ("Foreclosure", ("foreclos", "seize", "courthouse")),
     ("UCC / Mezzanine", ("ucc ", "mezzanine")),
     ("Receivership", ("receivership", "receiver")),
     ("Bankruptcy", ("bankrupt", "chapter 11")),
     ("Deed-in-Lieu", ("deed-in-lieu", "deed in lieu", "handing back", "hands back", "keys back")),
-    ("Special Servicing", ("special servic", "cmbs", "delinquen", "maturity default", "default")),
+    ("Special Servicing", ("special servic", "cmbs", "delinquen", "maturity default", "default", "impairment")),
 ]
 
 # Major US cities -> state code for quick geo-tagging of news headlines
