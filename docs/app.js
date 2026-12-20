@@ -257,7 +257,14 @@ function renderMapMarkers() {
       fillOpacity: 0.72,
     });
 
-    const haircutTxt = p.haircut_pct != null ? `-${p.haircut_pct}%` : '—';
+    const haircutTxt =
+      p.haircut_pct == null
+        ? '—'
+        : p.haircut_pct > 0
+        ? `-${p.haircut_pct}%`
+        : p.haircut_pct < 0
+        ? `+${Math.abs(p.haircut_pct)}%`
+        : '0%';
     marker.bindPopup(`
       <div class="popup-title">${escapeHtml(p.name)}</div>
       <div class="popup-meta">${escapeHtml(p.city)}, ${escapeHtml(p.state)} · ${escapeHtml(p.property_type)}</div>
