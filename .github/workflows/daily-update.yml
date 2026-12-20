@@ -2,14 +2,14 @@ name: Daily CRE Distress Update
 
 on:
   schedule:
-    # Runs daily at 12:00 UTC (7:00 AM EST / 8:00 AM EDT)
-    - cron: "0 12 * * *"
+    # Runs daily at 23:00 UTC (6:00 PM EST / 7:00 PM EDT)
+    - cron: "0 23 * * *"
   workflow_dispatch:
     inputs:
       max_trusts:
         description: "Max CMBS trusts to scan"
         required: false
-        default: "250"
+        default: "800"
 
 permissions:
   contents: write
@@ -29,9 +29,11 @@ jobs:
       - name: Run daily CRE distress pipeline
         env:
           SEC_USER_AGENT: "CREDistressRadar contact@credistressradar.org"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
-          MAX_TRUSTS="${{ github.event.inputs.max_trusts || '250' }}"
-          python3 scripts/update_data.py --max-trusts "$MAX_TRUSTS" --min-balance 2000000
+          MAX_TRUSTS="${{ github.event.inputs.max_trusts || '800' }}"
+          python3 scripts/update_data.py --max-trusts "$MAX_TRUSTS" --lookback-days 30 --min-balance 2000000
 
       - name: Commit updated data
         run: |
