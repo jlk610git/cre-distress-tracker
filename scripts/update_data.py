@@ -127,12 +127,23 @@ def _build_kpis(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Update Nationwide CRE Distress Tracker data.")
-    parser.add_argument("--max-trusts", type=int, default=30, help="Max CMBS trusts to scan per run")
+    parser.add_argument("--max-trusts", type=int, default=200, help="Max CMBS trusts to scan per run")
+    parser.add_argument(
+        "--lookback-days",
+        type=int,
+        default=25,
+        help="Trading days to scan in SEC EDGAR daily-index (default: 25 = full monthly cycle)",
+    )
     parser.add_argument(
         "--min-balance",
         type=float,
         default=10_000_000.0,
         help="Minimum current loan balance in USD (default: $10M)",
+    )
+    parser.add_argument(
+        "--regeocode",
+        action="store_true",
+        help="Force re-geocoding all properties (e.g. after upgrading geocoder)",
     )
     parser.add_argument(
         "--no-nominatim",
@@ -151,10 +162,12 @@ def main() -> int:
     history_dir.mkdir(parents=True, exist_ok=True)
     docs_data_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"[{updated_iso}] Fetching SEC EDGAR Form ABS-EE CMBS filings (max {args.max_trusts} trusts)...")
+    print(f"[{updated_iso}] Fetching SEC EDGAR Form ABS-EE CMBS filings (max {args.max_trusts} trusts, {args.lookback_days} trading days)...")
     fresh_props, cmbs_meta = fetch_cmbs_distressed_properties(
         max_trusts=args.max_trusts,
         min_balance=args.min_balance,
+        cache_path=data_dir / "parsed_filings.json",
+        lookback_days=args.lookback_days,
     )
     print(f"  CMBS meta: {cmbs_meta}")
 
@@ -173,7 +186,7 @@ def main() -> int:
         max_new_lookups=15,
     )
     for p in merged_props:
-        if p.get("lat") is None or p.get("lon") is None:
+        if args.regeocode or p.get("lat") is None or p.get("lon") is None:
             lat, lon = geocoder.geocode(
                 name=p.get("name", ""),
                 address=p.get("address", ""),

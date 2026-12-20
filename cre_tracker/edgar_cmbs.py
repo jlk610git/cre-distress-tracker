@@ -10,6 +10,7 @@ import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -158,10 +159,10 @@ def _is_likely_cmbs(title: str) -> bool:
 
 
 def discover_recent_cmbs_filings(
-    max_filings: int = 35,
+    max_filings: int = 200,
     pages: int = 3,
-    sleep_sec: float = 0.15,
-    lookback_days: int = 12,
+    sleep_sec: float = 0.12,
+    lookback_days: int = 25,
 ) -> list[dict[str, str]]:
     """Discover recent CMBS Form ABS-EE filings via SEC EDGAR daily-index + Atom feed."""
     filings: list[dict[str, str]] = []
@@ -516,49 +517,77 @@ def parse_cmbs_filing(
 
 
 def fetch_cmbs_distressed_properties(
-    max_trusts: int = 30,
+    max_trusts: int = 200,
     min_balance: float = 10_000_000.0,
     cache_path: Path | None = None,
+    lookback_days: int = 25,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Discover and parse recent CMBS filings, deduplicating properties across pari-passu notes."""
-    filings = discover_recent_cmbs_filings(max_filings=max_trusts, pages=5)
+    """Discover and parse recent CMBS filings, skipping already-parsed accessions."""
+    filings = discover_recent_cmbs_filings(
+        max_filings=max_trusts, pages=3, lookback_days=lookback_days
+    )
 
-    # Deduplicate by property ID (pari-passu A-notes often appear in multiple CMBS trusts;
-    # sum their loan balances or keep the highest severity + list trusts!)
+    parsed_cache: dict[str, str] = {}
+    if cache_path and cache_path.exists():
+        try:
+            parsed_cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        except Exception:
+            parsed_cache = {}
+
+    to_fetch = [
+        f for f in filings if f"{f['cik']}:{f['accession']}" not in parsed_cache
+    ]
+
     by_id: dict[str, dict[str, Any]] = {}
     trusts_parsed = 0
     cmbs_xml_count = 0
 
-    for filing in filings:
-        props = parse_cmbs_filing(filing, min_balance=min_balance)
-        trusts_parsed += 1
-        if props:
-            cmbs_xml_count += 1
-        for p in props:
-            pid = p["id"]
-            if pid not in by_id:
-                p["trusts"] = [p["trust_name"]]
-                by_id[pid] = p
-            else:
-                existing = by_id[pid]
-                if p["trust_name"] not in existing["trusts"]:
-                    existing["trusts"].append(p["trust_name"])
-                    # Pari-passu note in another trust: accumulate total securitized debt
-                    existing["loan_balance"] = round(
-                        existing["loan_balance"] + p["loan_balance"], 2
-                    )
-                    existing["original_balance"] = round(
-                        existing["original_balance"] + p["original_balance"], 2
-                    )
-                if p["severity"] > existing["severity"]:
-                    existing["severity"] = p["severity"]
-                    existing["distress_stage"] = p["distress_stage"]
-                if p["report_date"] > existing["report_date"]:
-                    existing["report_date"] = p["report_date"]
-                    if p["valuation_recent"]:
-                        existing["valuation_recent"] = p["valuation_recent"]
-                        existing["haircut_pct"] = p["haircut_pct"]
-        time.sleep(0.15)
+    def _worker(filing: dict[str, str]) -> tuple[dict[str, str], list[dict[str, Any]]]:
+        time.sleep(0.12)
+        return filing, parse_cmbs_filing(filing, min_balance=min_balance)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(_worker, f) for f in to_fetch]
+        for fut in as_completed(futures):
+            try:
+                filing, props = fut.result()
+            except Exception:
+                continue
+            trusts_parsed += 1
+            parsed_cache[f"{filing['cik']}:{filing['accession']}"] = filing["filing_date"]
+            if props:
+                cmbs_xml_count += 1
+            for p in props:
+                pid = p["id"]
+                if pid not in by_id:
+                    p["trusts"] = [p["trust_name"]]
+                    by_id[pid] = p
+                else:
+                    existing = by_id[pid]
+                    if p["trust_name"] not in existing["trusts"]:
+                        existing["trusts"].append(p["trust_name"])
+                        existing["loan_balance"] = round(
+                            existing["loan_balance"] + p["loan_balance"], 2
+                        )
+                        existing["original_balance"] = round(
+                            existing["original_balance"] + p["original_balance"], 2
+                        )
+                    if p["severity"] > existing["severity"]:
+                        existing["severity"] = p["severity"]
+                        existing["distress_stage"] = p["distress_stage"]
+                    if p["report_date"] > existing["report_date"]:
+                        existing["report_date"] = p["report_date"]
+                        if p["valuation_recent"]:
+                            existing["valuation_recent"] = p["valuation_recent"]
+                            existing["haircut_pct"] = p["haircut_pct"]
+
+    if cache_path:
+        # Keep only the most recent 1500 accession keys
+        if len(parsed_cache) > 1500:
+            items = sorted(parsed_cache.items(), key=lambda kv: kv[1], reverse=True)[:1500]
+            parsed_cache = dict(items)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(parsed_cache, indent=2), encoding="utf-8")
 
     properties = sorted(
         by_id.values(),
@@ -566,6 +595,7 @@ def fetch_cmbs_distressed_properties(
     )
     meta = {
         "filings_discovered": len(filings),
+        "filings_cached_skipped": len(filings) - len(to_fetch),
         "trusts_scanned": trusts_parsed,
         "cmbs_trusts_with_distress": cmbs_xml_count,
         "properties_extracted": len(properties),

@@ -212,21 +212,46 @@ class Geocoder:
     ) -> tuple[float | None, float | None]:
         state = (state or "").strip().upper()
         city_clean = (city or "").strip().lower()
-        cache_key = f"{city_clean}|{state}|{zip_code}".strip("|")
+        zip_clean = "".join(ch for ch in (zip_code or "") if ch.isdigit())[:5]
+        zip_key = f"zip:{zip_clean}" if len(zip_clean) == 5 else ""
+        cache_key = f"{city_clean}|{state}|{zip_clean}".strip("|")
 
-        # 1. Exact cache hit
+        # 1. Exact ZIP cache hit
+        if zip_key and zip_key in self.cache:
+            lat, lon = self.cache[zip_key]
+            return _jitter(name + address, lat, lon, scale=0.012)
+
+        # 2. City cache hit
         if cache_key and cache_key in self.cache:
             lat, lon = self.cache[cache_key]
             return _jitter(name + address, lat, lon, scale=0.02)
 
-        # 2. Built-in major US city centroid
+        # 3. Fast, free US ZIP centroid lookup via Zippopotam.us (cached permanently)
+        if len(zip_clean) == 5:
+            try:
+                req = urllib.request.Request(
+                    f"https://api.zippopotam.us/us/{zip_clean}",
+                    headers={"User-Agent": "CREDistressRadar/1.0"},
+                )
+                with urllib.request.urlopen(req, timeout=6) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                places = data.get("places") or []
+                if places:
+                    lat = float(places[0]["latitude"])
+                    lon = float(places[0]["longitude"])
+                    self.cache[zip_key] = [lat, lon]
+                    return _jitter(name + address, lat, lon, scale=0.012)
+            except Exception:
+                pass
+
+        # 4. Built-in major US city centroid
         if (city_clean, state) in CITY_COORDS:
             lat, lon = CITY_COORDS[(city_clean, state)]
             return _jitter(name + address, lat, lon, scale=0.03)
 
-        # 3. Optional polite Nominatim lookup for smaller cities (cached permanently)
-        if self.use_nominatim and self.lookups_done < self.max_new_lookups and (city_clean or zip_code) and state:
-            query = f"{city}, {state} {zip_code}, USA".strip()
+        # 5. Optional polite Nominatim lookup for smaller cities without valid ZIP
+        if self.use_nominatim and self.lookups_done < self.max_new_lookups and city_clean and state:
+            query = f"{city}, {state}, USA".strip()
             url = (
                 "https://nominatim.openstreetmap.org/search?format=json&limit=1&q="
                 + urllib.parse.quote(query)
@@ -234,12 +259,12 @@ class Geocoder:
             try:
                 req = urllib.request.Request(
                     url,
-                    headers={"User-Agent": "CREDistressTracker/1.0 (jlk610git@users.noreply.github.com)"},
+                    headers={"User-Agent": "CREDistressRadar contact@credistressradar.org"},
                 )
                 with urllib.request.urlopen(req, timeout=8) as r:
                     data = json.loads(r.read().decode("utf-8"))
                 self.lookups_done += 1
-                time.sleep(1.05)  # Respect Nominatim 1 req/sec policy
+                time.sleep(1.05)
                 if data:
                     lat, lon = float(data[0]["lat"]), float(data[0]["lon"])
                     self.cache[cache_key] = [lat, lon]
@@ -247,7 +272,7 @@ class Geocoder:
             except Exception:
                 self.lookups_done += 1
 
-        # 4. State centroid fallback
+        # 6. State centroid fallback
         if state in STATE_COORDS:
             lat, lon = STATE_COORDS[state]
             return _jitter(name + address + city, lat, lon, scale=0.18)
