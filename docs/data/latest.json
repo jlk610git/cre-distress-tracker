@@ -1,35 +1,23 @@
 {
-  "updated_at": "2026-12-20T19:28:43Z",
-  "run_date": "2026-12-20",
+  "updated_at": "2026-12-21T01:49:06Z",
+  "run_date": "2026-12-21",
   "daily_digest": {
-    "run_date": "2026-12-20",
-    "headline": "2026-12-20 Brief: $4.80B Distressed CMBS Across 227 Properties \u00b7 173 New Signals Today",
+    "run_date": "2026-12-21",
+    "headline": "2026-12-21 Brief: $4.80B Distressed CMBS Across 227 Properties \u00b7 1 New Signals Today",
     "bullets": [
-      "New Distress Additions (172 logged today): Led by PARK SQUARE (Boston, MA, $100.0M \u2014 REO (Lender Owned)), DOUBLETREE GRAND NANILOA HOTEL (Hilo, HI, $43.9M \u2014 REO (Lender Owned)), Selig Office 2014 - 2101 Fourth Avenue (+6 props) (Seattle, WA, $40.9M \u2014 REO (Lender Owned)).",
+      "Active Distress Footprint: 227 CMBS properties ($4.80B), led by PARK SQUARE (Boston, MA \u2014 $100.0M), DOUBLETREE GRAND NANILOA HOTEL (Hilo, HI \u2014 $43.9M), Selig Office 2014 - 2101 Fourth Avenue (+6 props) (Seattle, WA \u2014 $40.9M).",
       "Valuation & Clearing Reality: Active distressed loans average a -37.7% appraisal haircut, while actual liquidated CMBS trusts are clearing at 48.2\u00a2 on the dollar.",
-      "Forward Maturity Wall & Cliffs: $3.72B across 170 performing loans face refi stress over the next 18 months with 10Y Treasury at 4.99% (implied CRE refi rate ~7.24%), alongside 62 anchor tenant lease cliffs (\u226525% NRA).",
+      "Forward Maturity Wall & Cliffs: $3.72B across 170 performing loans face refi stress over the next 18 months with implied CRE refi rate ~6.75%, alongside 62 anchor tenant lease cliffs (\u226525% NRA).",
       "FDIC Bank CRE Stress: 77 tracked US banks exceed the 300% CRE-to-Equity regulatory threshold; top stress signal is Cfg Bank (MD) at 485.2% CRE/Equity with $34.1M in foreclosed ORE."
     ],
     "actionable_watch": "Watch the 81 properties in the $2M\u2013$10M direct band and 43 active Foreclosure/REO assets clearing near 48.2\u00a2 on the dollar.",
     "engine": "Automated Analyst Digest (add GEMINI_API_KEY or OPENAI_API_KEY secret for live LLM prose)"
   },
   "macro": {
-    "ten_year_treasury": {
-      "series_id": "DGS10",
-      "date": "2026-12-17",
-      "value": 4.99,
-      "prev_value": 4.9,
-      "change": 0.09
-    },
+    "ten_year_treasury": null,
     "fed_funds": null,
-    "hy_credit_spread": {
-      "series_id": "BAMLH0A0HYM2",
-      "date": "2026-12-17",
-      "value": 3.71,
-      "prev_value": 3.89,
-      "change": -0.18
-    },
-    "implied_cre_refi_rate": 7.24
+    "hy_credit_spread": null,
+    "implied_cre_refi_rate": 6.75
   },
   "kpis": {
     "total_properties": 227,
@@ -45,8 +33,8 @@
     "avg_recovery_cents": 48.2,
     "tenant_cliffs_count": 62,
     "ticker_alerts_count": 1,
-    "news_count": 29,
-    "new_changes_today": 173,
+    "news_count": 28,
+    "new_changes_today": 1,
     "by_property_type": {
       "Multifamily": 57,
       "Office": 56,
@@ -79,13 +67,13 @@
   "meta": {
     "cmbs": {
       "filings_discovered": 365,
-      "filings_cached_skipped": 0,
-      "trusts_scanned": 365,
-      "cmbs_trusts_with_data": 51,
-      "distressed_count": 227,
-      "maturity_wall_count": 170,
-      "realized_losses_count": 14,
-      "tenant_cliffs_count": 62
+      "filings_cached_skipped": 365,
+      "trusts_scanned": 0,
+      "cmbs_trusts_with_data": 0,
+      "distressed_count": 0,
+      "maturity_wall_count": 0,
+      "realized_losses_count": 0,
+      "tenant_cliffs_count": 0
     },
     "fdic": {
       "report_date": "20260930",
@@ -105,7 +93,7 @@
         "Bing: Hotel Foreclosure": 2,
         "Bing: Special Servicing": 6,
         "Bing: CRE Receivership": 4,
-        "Bing: UCC Foreclosure": 4,
+        "Bing: UCC Foreclosure": 3,
         "Bing: Commercial Auctions": 0,
         "Bing: Distressed Note Sale": 1,
         "Bing: CRE Chapter 11": 0,
@@ -114,7 +102,7 @@
         "TreppTalk": 9,
         "ConnectCRE": 0
       },
-      "total_articles": 29
+      "total_articles": 28
     },
     "min_balance": 2000000.0
   },
@@ -29645,7 +29633,7 @@
       "latest_items": [
         "2.01,9.01"
       ],
-      "latest_snippet": "",
+      "latest_snippet": "(the \"Company\") completed a mortgage foreclosure on a multifamily property located in Arizona (the \"Property\"), which previously served as the collateral for a senior loan receivable held-for-investment (the \"Loan\") made to XCS Phoenix Inve",
       "latest_url": "https://www.sec.gov/Archives/edgar/data/1666291/000166629126000003/cmtg-20261217.htm",
       "edgar_page": "https://www.sec.gov/edgar/browse/?CIK=0001666291",
       "recent_filings": [
@@ -29687,7 +29675,7 @@
       "latest_items": [
         "7.01 (Reg FD Disclosure)"
       ],
-      "latest_snippet": "",
+      "latest_snippet": "On December 15, 2026, Pebblebrook Hotel Trust (the \"Company\") issued a press release announcing that its Board of Trustees (the \"Board\") has authorized, and the Company has declared, cash dividends per share of its common and preferred shar",
       "latest_url": "https://www.sec.gov/Archives/edgar/data/1474098/000147409826000081/peb-20261217.htm",
       "edgar_page": "https://www.sec.gov/edgar/browse/?CIK=0001474098",
       "recent_filings": [
@@ -29747,7 +29735,7 @@
       "latest_items": [
         "7.01,9.01"
       ],
-      "latest_snippet": "",
+      "latest_snippet": "The FL8 Preferred Shares have a stated dividend rate of the Benchmark (as defined in the FL8 Preferred Share Paying Agency Agreement) plus 8.00%, subject to adjustments as set forth in the FL8 Preferred Share Paying Agency Agreement.",
       "latest_url": "https://www.sec.gov/Archives/edgar/data/1630472/000163047226000034/trtx-20261214.htm",
       "edgar_page": "https://www.sec.gov/edgar/browse/?CIK=0001630472",
       "recent_filings": [
@@ -29858,7 +29846,7 @@
       "latest_items": [
         "5.02 (Executive / Board Change)"
       ],
-      "latest_snippet": "",
+      "latest_snippet": "The Reverse Stock Split will not affect payment of the previously announced Common Stock dividend.",
       "latest_url": "https://www.sec.gov/Archives/edgar/data/1703644/000170364426000048/gpmt-20261207.htm",
       "edgar_page": "https://www.sec.gov/edgar/browse/?CIK=0001703644",
       "recent_filings": [
@@ -29918,7 +29906,7 @@
       "latest_items": [
         "8.01,9.01"
       ],
-      "latest_snippet": "",
+      "latest_snippet": "Quarterly Common and Preferred Stock Dividend.",
       "latest_url": "https://www.sec.gov/Archives/edgar/data/1212545/000162828026078267/wal-20261209.htm",
       "edgar_page": "https://www.sec.gov/edgar/browse/?CIK=0001212545",
       "recent_filings": [
@@ -30011,7 +29999,7 @@
       "latest_items": [
         "7.01,8.01,9.01"
       ],
-      "latest_snippet": "",
+      "latest_snippet": "Other Events The Company's board of directors has established an annual ordinary dividend on its common stock for 2027 of $2.47 per share, which will continue to be declared and paid quarterly in cash.",
       "latest_url": "https://www.sec.gov/Archives/edgar/data/1040971/000162828026077631/slg-20261207.htm",
       "edgar_page": "https://www.sec.gov/edgar/browse/?CIK=0001040971",
       "recent_filings": [
@@ -30587,7 +30575,7 @@
       "id": "news_12d98d2acce0",
       "title": "Major downtown Louisville office tower faces foreclosure",
       "summary": "One of Louisville's biggest office towers faces foreclosure amid elevated vacancy rates and a planned sale falling through.",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282cadad5c45d9b4fd6d937e17c2bb&url=https%3a%2f%2fwww.yahoo.com%2fnews%2fus%2farticles%2fmajor-downtown-louisville-office-tower-173732263.html&c=8192254671003572595&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fd9cb34d799ce119e1dfba3110&url=https%3a%2f%2fwww.yahoo.com%2fnews%2fus%2farticles%2fmajor-downtown-louisville-office-tower-173732263.html&c=8192254671003572595&mkt=en-us",
       "publisher": "Office Foreclosure",
       "feed": "Bing: Office Foreclosure",
       "pub_date": "2026-12-11",
@@ -30617,7 +30605,7 @@
       "id": "news_cbf0343f595b",
       "title": "Onity Mortgage to Serve as Master and Special Servicer on $275 Million Single-Family Rental Portfolio Financing",
       "summary": "Transaction backed by 1,308 single-family and multi-family rental properties across the United StatesWEST PALM BEACH, Fla., Dec. 10, 2026 (GLOBE NEWSWIRE) -- Onity Mortgage Corporation (\u201cOnity\u201d or the ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caea3a840db9ed7f8cafdd354a5&url=https%3a%2f%2ffinance.yahoo.com%2freal-estate%2farticles%2fonity-mortgage-serve-master-special-114500642.html&c=7132152064409345946&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fea7ff40108ebf64b1e05c14de&url=https%3a%2f%2ffinance.yahoo.com%2freal-estate%2farticles%2fonity-mortgage-serve-master-special-114500642.html&c=7132152064409345946&mkt=en-us",
       "publisher": "Special Servicing",
       "feed": "Bing: Special Servicing",
       "pub_date": "2026-12-10",
@@ -30704,25 +30692,10 @@
       "lon": null
     },
     {
-      "id": "news_396e9a69c6de",
-      "title": "Deed-in-Lieu of Foreclosure \u203a Real Estate Transactions \u203a Uniform Commercial Code (UCC)",
-      "summary": "We discussed title insurance considerations for mezzanine lenders, including the distinction between a mezzanine financing endorsement to the owner\u2019s title policy ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caf5199437d9ec52c46985f3224&url=https%3a%2f%2fwww.jdsupra.com%2ftopics%2fdeed-in-lieu-of-foreclosure%2freal-estate-transactions%2funiform-commercial-code-ucc%2f&c=4106358469333688224&mkt=en-us",
-      "publisher": "UCC Foreclosure",
-      "feed": "Bing: UCC Foreclosure",
-      "pub_date": "2026-11-19",
-      "stage": "Foreclosure",
-      "city": "",
-      "state": "",
-      "amount": null,
-      "lat": null,
-      "lon": null
-    },
-    {
       "id": "news_c8927a0dee9e",
       "title": "MRK Resolutions Addresses Commercial Real Estate Refinancing and Foreclosure Risks",
       "summary": "As borrowing costs pressure commercial property owners, MRK Resolutions explains how court-appointed receiverships can help preserve distressed assets. MIAMI, FL ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caf8a644e39a7e6a17dc30f17b5&url=https%3a%2f%2fwww.greenbaypressgazette.com%2fpress-release%2fstory%2f207897%2fmrk-resolutions-addresses-commercial-real-estate-refinancing-and-foreclosure-risks%2f&c=15513632972755606323&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885feb03441f29f5c392fbd47129c&url=https%3a%2f%2fwww.greenbaypressgazette.com%2fpress-release%2fstory%2f207897%2fmrk-resolutions-addresses-commercial-real-estate-refinancing-and-foreclosure-risks%2f&c=15513632972755606323&mkt=en-us",
       "publisher": "CRE Receivership",
       "feed": "Bing: CRE Receivership",
       "pub_date": "2026-11-17",
@@ -30737,7 +30710,7 @@
       "id": "news_b93203308417",
       "title": "Historic Tides Hotel to reopen under Safe Harbor\u2019s ownership with $45M mortgage",
       "summary": "Safe Harbor Capital Partners plans to reopen the historic Tides Hotel in Miami Beach following a multimillion-dollar renovation, after taking control of the property through foreclosure and securing a ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282cae538741b490d4997c71156e89&url=https%3a%2f%2ftherealdeal.com%2fmiami%2f2026%2f10%2f09%2fsafe-harbor-to-reopen-renovated-tides-hotel-miami-beach%2f&c=9313787665568449157&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fdb83046a6b472525777f9f267&url=https%3a%2f%2ftherealdeal.com%2fmiami%2f2026%2f10%2f09%2fsafe-harbor-to-reopen-renovated-tides-hotel-miami-beach%2f&c=9313787665568449157&mkt=en-us",
       "publisher": "Hotel Foreclosure",
       "feed": "Bing: Hotel Foreclosure",
       "pub_date": "2026-10-09",
@@ -30752,7 +30725,7 @@
       "id": "news_c154528673eb",
       "title": "The Roof Caves In: HouseCanary Files Chapter 11 to Avoid UCC Foreclosure",
       "summary": "HouseCanary, Inc., a San Francisco-based real estate technology and analytics company, along with several affiliated entities filed voluntary Chapter 11 petition\u2019s on September 22, 2026, in the ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caf5199437d9ec52c46985f3224&url=https%3a%2f%2fwww.jdsupra.com%2flegalnews%2fthe-roof-caves-in-housecanary-files-2296769%2f&c=16569292604879293696&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fe3e4b401d87b335f38743138a&url=https%3a%2f%2fwww.jdsupra.com%2flegalnews%2fthe-roof-caves-in-housecanary-files-2296769%2f&c=16569292604879293696&mkt=en-us",
       "publisher": "UCC Foreclosure",
       "feed": "Bing: UCC Foreclosure",
       "pub_date": "2026-09-23",
@@ -30767,7 +30740,7 @@
       "id": "news_f34c9f3ebe2b",
       "title": "More Commercial Real Estate Owners See Value in Special Servicing Platforms",
       "summary": "Back in early June, RXR\u2019s Midtown jewel, the Helmsley Building, was put up for sale after a long default process reached its inevitable end. There were a lot of things about that headliner story that ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caea3a840db9ed7f8cafdd354a5&url=https%3a%2f%2fcommercialobserver.com%2f2026%2f07%2fspecial-servicing-real-estate-owners-rxr-sl-green%2f&c=12578781496104633083&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fea7ff40108ebf64b1e05c14de&url=https%3a%2f%2fcommercialobserver.com%2f2026%2f07%2fspecial-servicing-real-estate-owners-rxr-sl-green%2f&c=12578781496104633083&mkt=en-us",
       "publisher": "Special Servicing",
       "feed": "Bing: Special Servicing",
       "pub_date": "2026-07-13",
@@ -30775,14 +30748,14 @@
       "city": "Midtown",
       "state": "NY",
       "amount": null,
-      "lat": 42.22852,
-      "lon": -74.98269
+      "lat": 40.74359,
+      "lon": -74.00431
     },
     {
       "id": "news_0a991a569467",
       "title": "D.C. Department of Veterans Affairs Building\u2019s CMBS Loan Enters Special Servicing",
       "summary": "The $102 million commercial mortgage-backed securities (CMBS) loan on PED Investments\u2019 425 Eye Street NW, home to the headquarters of the U.S. Department of Veterans Affairs\u2019 Office of Construction ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caea3a840db9ed7f8cafdd354a5&url=https%3a%2f%2fcommercialobserver.com%2f2026%2f06%2fd-c-department-veterans-affairs-buildings-cmbs-loan-enters-special-servicing%2f&c=10290436308964164308&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fea7ff40108ebf64b1e05c14de&url=https%3a%2f%2fcommercialobserver.com%2f2026%2f06%2fd-c-department-veterans-affairs-buildings-cmbs-loan-enters-special-servicing%2f&c=10290436308964164308&mkt=en-us",
       "publisher": "Special Servicing",
       "feed": "Bing: Special Servicing",
       "pub_date": "2026-06-24",
@@ -30797,7 +30770,7 @@
       "id": "news_65575696ec9f",
       "title": "Grandbridge launches Master Servicing following ratings approval, expanding Truist's Commercial Mortgage Servicing Business",
       "summary": "CHARLOTTE, N.C., June 9, 2026 /PRNewswire/ -- Grandbridge Real Estate Capital, a wholly owned subsidiary of Truist Bank and Truist Bank's parent company, Truist Financial Corporation (NYSE: TFC), ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caea3a840db9ed7f8cafdd354a5&url=https%3a%2f%2ffinance.yahoo.com%2fmarkets%2fstocks%2farticles%2fgrandbridge-launches-master-servicing-following-123000455.html&c=14225708144245259928&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fea7ff40108ebf64b1e05c14de&url=https%3a%2f%2ffinance.yahoo.com%2fmarkets%2fstocks%2farticles%2fgrandbridge-launches-master-servicing-following-123000455.html&c=14225708144245259928&mkt=en-us",
       "publisher": "Special Servicing",
       "feed": "Bing: Special Servicing",
       "pub_date": "2026-06-09",
@@ -30812,7 +30785,7 @@
       "id": "news_d31ac326edd0",
       "title": "Berkeley hotel faces foreclosure after failed sale attempts",
       "summary": "The University Inn & Suites at 920 University Avenue in Berkeley is facing imminent foreclosure as lender Wilmington Trust moves to end bankruptcy protections and push the property to an auction. The ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282cae538741b490d4997c71156e89&url=https%3a%2f%2ftherealdeal.com%2fsan-francisco%2f2026%2f04%2f16%2fberkeley-hotel-faces-foreclosure-after-sale-attempts-fail%2f&c=7582243918773147167&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fdb83046a6b472525777f9f267&url=https%3a%2f%2ftherealdeal.com%2fsan-francisco%2f2026%2f04%2f16%2fberkeley-hotel-faces-foreclosure-after-sale-attempts-fail%2f&c=7582243918773147167&mkt=en-us",
       "publisher": "Hotel Foreclosure",
       "feed": "Bing: Hotel Foreclosure",
       "pub_date": "2026-04-16",
@@ -30824,25 +30797,25 @@
       "lon": null
     },
     {
-      "id": "news_571e4f891309",
-      "title": "Iconic CT office tower mired in foreclosure will be sold. What will change, what won\u2019t.",
-      "summary": "In a hopeful sign for the downtown struggling office market, the owner of an iconic office tower that tumbled into foreclosure has reached a settlement with its lender to regain control of the ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282cadad5c45d9b4fd6d937e17c2bb&url=https%3a%2f%2fwww.yahoo.com%2fnews%2farticles%2ficonic-ct-office-tower-mired-090000844.html&c=4501535894569633809&mkt=en-us",
+      "id": "news_057506d9cb33",
+      "title": "Oakland office tower lands new owner through speedy foreclosure",
+      "summary": "OAKLAND \u2014 An Oakland office tower at 601 City Center has a new owner after a speedy foreclosure, according to documents filed on April 1 with the Alameda County Recorder\u2019s Office. The 23-story, ...",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fd9cb34d799ce119e1dfba3110&url=https%3a%2f%2fwww.siliconvalley.com%2f2026%2f04%2f02%2foakland-property-office-build-real-estate-economy-develop-loan-downtown%2f&c=7926909316424885684&mkt=en-us",
       "publisher": "Office Foreclosure",
       "feed": "Bing: Office Foreclosure",
-      "pub_date": "2026-04-08",
+      "pub_date": "2026-04-02",
       "stage": "Foreclosure",
-      "city": "",
-      "state": "CT",
+      "city": "Oakland",
+      "state": "CA",
       "amount": null,
-      "lat": 41.71568,
-      "lon": -72.85493
+      "lat": 37.79558,
+      "lon": -122.26449
     },
     {
       "id": "news_15d14b47087a",
       "title": "Receivership Law May Streamline Real Estate Sales In Illinois",
       "summary": "On Aug. 1, Gov. JB Pritzker signed into law the Illinois Receivership Act, making Illinois the 16th state to adopt the Uniform Law Commission\u2018s Uniform Commercial Real Estate Receivership Act. The act ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caf8a644e39a7e6a17dc30f17b5&url=https%3a%2f%2fwww.jdsupra.com%2flegalnews%2freceivership-law-may-streamline-real-5569337%2f&c=13255665622517106072&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885feb03441f29f5c392fbd47129c&url=https%3a%2f%2fwww.jdsupra.com%2flegalnews%2freceivership-law-may-streamline-real-5569337%2f&c=13255665622517106072&mkt=en-us",
       "publisher": "CRE Receivership",
       "feed": "Bing: CRE Receivership",
       "pub_date": "2026-03-11",
@@ -30857,7 +30830,7 @@
       "id": "news_7f4901fb323f",
       "title": "Illinois Adopts Expansive Receivership Act Effective January 1, 2026",
       "summary": "The Illinois Receivership Act (the Act), which took effect on January 1, 2026, has created a comprehensive statutory framework for commercial receiverships that in practice functions as a \"mini ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caf8a644e39a7e6a17dc30f17b5&url=https%3a%2f%2fwww.jdsupra.com%2flegalnews%2fillinois-adopts-expansive-receivership-1217156%2f&c=13170139707513117141&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885feb03441f29f5c392fbd47129c&url=https%3a%2f%2fwww.jdsupra.com%2flegalnews%2fillinois-adopts-expansive-receivership-1217156%2f&c=13170139707513117141&mkt=en-us",
       "publisher": "CRE Receivership",
       "feed": "Bing: CRE Receivership",
       "pub_date": "2026-01-29",
@@ -30872,7 +30845,7 @@
       "id": "news_65cd3ddc22a2",
       "title": "Lenders Need to Consider Title Insurance Super Early in UCC Foreclosures",
       "summary": "The reward for overcoming one obstacle is the opportunity to face another. Amid the wave of Uniform Commercial Code (UCC) foreclosures in commercial real estate, title companies have shown a tendency ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caf5199437d9ec52c46985f3224&url=https%3a%2f%2fcommercialobserver.com%2f2025%2f11%2ftitle-insurance-ucc-foreclosures%2f&c=4451233858286051730&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fe3e4b401d87b335f38743138a&url=https%3a%2f%2fcommercialobserver.com%2f2025%2f11%2ftitle-insurance-ucc-foreclosures%2f&c=4451233858286051730&mkt=en-us",
       "publisher": "UCC Foreclosure",
       "feed": "Bing: UCC Foreclosure",
       "pub_date": "2025-11-06",
@@ -30887,7 +30860,7 @@
       "id": "news_f8c6fe307a33",
       "title": "St. Regis Bal Harbour $188M CMBS loan heads to special servicing",
       "summary": "Facing a maturity date next month, a $188 million commercial mortgage-backed securities loan tied to the St. Regis Bal Harbour Resort is being transferred to special servicing, according to ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caea3a840db9ed7f8cafdd354a5&url=https%3a%2f%2ftherealdeal.com%2fmiami%2f2025%2f10%2f17%2fst-regis-bal-harbour-188m-loan-heads-to-special-servicing%2f&c=17197862946450606513&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fea7ff40108ebf64b1e05c14de&url=https%3a%2f%2ftherealdeal.com%2fmiami%2f2025%2f10%2f17%2fst-regis-bal-harbour-188m-loan-heads-to-special-servicing%2f&c=17197862946450606513&mkt=en-us",
       "publisher": "Special Servicing",
       "feed": "Bing: Special Servicing",
       "pub_date": "2025-10-17",
@@ -30902,7 +30875,7 @@
       "id": "news_ed07a57fc3a1",
       "title": "Regional bank shares tank after distressed mortgage loans fraud claims",
       "summary": "Shares of several U.S. regional lenders fell sharply on Thursday after Zions Bancorporation and Western Alliance Bancorp disclosed losses tied to suspected loan fraud, unsettling investors already ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282cb093e5493ca90e18bb0190feba&url=https%3a%2f%2fwww.investmentnews.com%2fequities%2fregional-bank-shares-tank-after-distressed-mortgage-loans-fraud-claims%2f262604&c=509653479145063977&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885ffc2904b62ac840977f5f45043&url=https%3a%2f%2fwww.investmentnews.com%2fequities%2fregional-bank-shares-tank-after-distressed-mortgage-loans-fraud-claims%2f262604&c=509653479145063977&mkt=en-us",
       "publisher": "Distressed Note Sale",
       "feed": "Bing: Distressed Note Sale",
       "pub_date": "2025-10-17",
@@ -30917,7 +30890,7 @@
       "id": "news_3186645dccbc",
       "title": "AW Properties Global Announces UCC Foreclosure Sale of FF&E from Austin Hotel",
       "summary": "NORTHBROOK, Ill., Sept. 15, 2025 /PRNewswire/ -- AW Properties Global, through its auction division AuctionWorks, announces an upcoming UCC foreclosure sale of certain personal property of Presidio ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caf5199437d9ec52c46985f3224&url=https%3a%2f%2ffinance.yahoo.com%2fnews%2faw-properties-global-announces-ucc-134700465.html&c=3545923719986316549&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fe3e4b401d87b335f38743138a&url=https%3a%2f%2ffinance.yahoo.com%2fnews%2faw-properties-global-announces-ucc-134700465.html&c=3545923719986316549&mkt=en-us",
       "publisher": "UCC Foreclosure",
       "feed": "Bing: UCC Foreclosure",
       "pub_date": "2025-09-15",
@@ -30932,7 +30905,7 @@
       "id": "news_569c9f542e8a",
       "title": "Maxxam\u2019s $90M loan in Santa Monica to special servicing ahead of maturity",
       "summary": "The $90 million commercial mortgage-backed securities debt connected to a mixed-use property on Third Street Promenade has landed in special servicing before its December maturity date, according to ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caea3a840db9ed7f8cafdd354a5&url=https%3a%2f%2ftherealdeal.com%2fla%2f2025%2f09%2f12%2fmaxxam-3rd-street-promenade-loan-to-special-servicing%2f&c=2359617398341428911&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fea7ff40108ebf64b1e05c14de&url=https%3a%2f%2ftherealdeal.com%2fla%2f2025%2f09%2f12%2fmaxxam-3rd-street-promenade-loan-to-special-servicing%2f&c=2359617398341428911&mkt=en-us",
       "publisher": "Special Servicing",
       "feed": "Bing: Special Servicing",
       "pub_date": "2025-09-12",
@@ -30947,7 +30920,7 @@
       "id": "news_bcd8cd65619c",
       "title": "State Court Receivership Did Not Prevent Bankruptcy Filing",
       "summary": "Today we continue to review situations involving distressed commercial real estate. There has been a lot of press recently about huge institutional real estate funds holding portfolios of commercial ...",
-      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b282caf8a644e39a7e6a17dc30f17b5&url=https%3a%2f%2fwww.law.com%2fdelbizcourt%2f2024%2f06%2f03%2fstate-court-receivership-did-not-prevent-bankruptcy-filing%2f&c=818027272165608963&mkt=en-us",
+      "url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885feb03441f29f5c392fbd47129c&url=https%3a%2f%2fwww.law.com%2fdelbizcourt%2f2024%2f06%2f03%2fstate-court-receivership-did-not-prevent-bankruptcy-filing%2f&c=818027272165608963&mkt=en-us",
       "publisher": "CRE Receivership",
       "feed": "Bing: CRE Receivership",
       "pub_date": "2024-06-03",

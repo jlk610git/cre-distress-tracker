@@ -1,9 +1,23 @@
 {
-  "updated_at": "2026-12-20T19:28:43Z",
-  "run_date": "2026-12-20",
-  "today_count": 350,
+  "updated_at": "2026-12-21T01:49:06Z",
+  "run_date": "2026-12-21",
+  "today_count": 1,
   "total_count": 350,
   "changes": [
+    {
+      "date": "2026-12-21",
+      "type": "new_headline",
+      "property_id": "news_057506d9cb33",
+      "title": "Oakland office tower lands new owner through speedy foreclosure",
+      "location": "Oakland, CA",
+      "property_type": "Foreclosure",
+      "loan_balance": null,
+      "summary": "[Office Foreclosure] OAKLAND \u2014 An Oakland office tower at 601 City Center has a new owner after a speedy foreclosure, according to documents filed on April 1 with the Alameda County",
+      "old_value": "News Wire",
+      "new_value": "Foreclosure",
+      "severity": 3,
+      "source_url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2885fd9cb34d799ce119e1dfba3110&url=https%3a%2f%2fwww.siliconvalley.com%2f2026%2f04%2f02%2foakland-property-office-build-real-estate-economy-develop-loan-downtown%2f&c=7926909316424885684&mkt=en-us"
+    },
     {
       "date": "2026-12-20",
       "type": "new_property",
@@ -4889,20 +4903,6 @@
       "new_value": "Special Servicing",
       "severity": 3,
       "source_url": "https://www.sec.gov/Archives/edgar/data/1785812/000188852426021297/0001888524-26-021297-index.htm"
-    },
-    {
-      "date": "2026-12-20",
-      "type": "new_property",
-      "property_id": "cmbs_475d1bea1f1e",
-      "title": "Radisson Fort Worth",
-      "location": "FORT WORTH, TX",
-      "property_type": "Hotel / Lodging",
-      "loan_balance": 6116774.93,
-      "summary": "Added to tracker: Special Servicing ($6.1M loan)",
-      "old_value": "Not Tracked",
-      "new_value": "Special Servicing",
-      "severity": 3,
-      "source_url": "https://www.sec.gov/Archives/edgar/data/1769322/000188852426021273/0001888524-26-021273-index.htm"
     }
   ]
 }
