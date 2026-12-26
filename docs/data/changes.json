@@ -1,9 +1,23 @@
 {
-  "updated_at": "2026-12-25T02:53:43Z",
-  "run_date": "2026-12-25",
-  "today_count": 74,
+  "updated_at": "2026-12-26T02:45:31Z",
+  "run_date": "2026-12-26",
+  "today_count": 1,
   "total_count": 350,
   "changes": [
+    {
+      "date": "2026-12-26",
+      "type": "new_headline",
+      "property_id": "news_571e4f891309",
+      "title": "Iconic CT office tower mired in foreclosure will be sold. What will change, what won\u2019t.",
+      "location": "CT",
+      "property_type": "Foreclosure",
+      "loan_balance": null,
+      "summary": "[Office Foreclosure] In a hopeful sign for the downtown struggling office market, the owner of an iconic office tower that tumbled into foreclosure has reached a settlement with its",
+      "old_value": "News Wire",
+      "new_value": "Foreclosure",
+      "severity": 3,
+      "source_url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b2f2aa2db4e4301b29e594c1f21d34c&url=https%3a%2f%2fwww.yahoo.com%2fnews%2farticles%2ficonic-ct-office-tower-mired-090000844.html&c=4501535894569633809&mkt=en-us"
+    },
     {
       "date": "2026-12-25",
       "type": "new_property",
@@ -4889,20 +4903,6 @@
       "new_value": "90+ Days / Matured Default",
       "severity": 4,
       "source_url": "https://www.sec.gov/Archives/edgar/data/1790013/000188852426021123/0001888524-26-021123-index.htm"
-    },
-    {
-      "date": "2026-12-20",
-      "type": "new_property",
-      "property_id": "cmbs_24f97880e46b",
-      "title": "90 Hudson",
-      "location": "Jersey City, NJ",
-      "property_type": "Office",
-      "loan_balance": 30000000.0,
-      "summary": "Added to tracker: 90+ Days / Matured Default ($30.0M loan)",
-      "old_value": "Not Tracked",
-      "new_value": "90+ Days / Matured Default",
-      "severity": 4,
-      "source_url": "https://www.sec.gov/Archives/edgar/data/1728339/000188852426021121/0001888524-26-021121-index.htm"
     }
   ]
 }
