@@ -1,9 +1,51 @@
 {
-  "updated_at": "2026-12-27T02:15:11Z",
-  "run_date": "2026-12-27",
-  "today_count": 2,
+  "updated_at": "2026-12-28T02:39:32Z",
+  "run_date": "2026-12-28",
+  "today_count": 3,
   "total_count": 350,
   "changes": [
+    {
+      "date": "2026-12-28",
+      "type": "new_headline",
+      "property_id": "news_c154528673eb",
+      "title": "The Roof Caves In: HouseCanary Files Chapter 11 to Avoid UCC Foreclosure",
+      "location": "San Francisco, CA",
+      "property_type": "Foreclosure",
+      "loan_balance": null,
+      "summary": "[UCC Foreclosure] HouseCanary, Inc., a San Francisco-based real estate technology and analytics company, along with several affiliated entities filed voluntary Chapter 11 petitio",
+      "old_value": "News Wire",
+      "new_value": "Foreclosure",
+      "severity": 3,
+      "source_url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b31cc2c4c6a406d8d7208072df52320&url=https%3a%2f%2fwww.jdsupra.com%2flegalnews%2fthe-roof-caves-in-housecanary-files-2296769%2f&c=16569292604879293696&mkt=en-us"
+    },
+    {
+      "date": "2026-12-28",
+      "type": "new_headline",
+      "property_id": "news_15d14b47087a",
+      "title": "Receivership Law May Streamline Real Estate Sales In Illinois",
+      "location": "IL",
+      "property_type": "Receivership",
+      "loan_balance": null,
+      "summary": "[CRE Receivership] On Aug. 1, Gov. JB Pritzker signed into law the Illinois Receivership Act, making Illinois the 16th state to adopt the Uniform Law Commission\u2018s Uniform Commerci",
+      "old_value": "News Wire",
+      "new_value": "Receivership",
+      "severity": 3,
+      "source_url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b31cc2bddb54ad08005bb893820e98b&url=https%3a%2f%2fwww.jdsupra.com%2flegalnews%2freceivership-law-may-streamline-real-5569337%2f&c=13255665622517106072&mkt=en-us"
+    },
+    {
+      "date": "2026-12-28",
+      "type": "new_headline",
+      "property_id": "news_7f4901fb323f",
+      "title": "Illinois Adopts Expansive Receivership Act Effective January 1, 2026",
+      "location": "IL",
+      "property_type": "Receivership",
+      "loan_balance": null,
+      "summary": "[CRE Receivership] The Illinois Receivership Act (the Act), which took effect on January 1, 2026, has created a comprehensive statutory framework for commercial receiverships that",
+      "old_value": "News Wire",
+      "new_value": "Receivership",
+      "severity": 3,
+      "source_url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b31cc2bddb54ad08005bb893820e98b&url=https%3a%2f%2fwww.jdsupra.com%2flegalnews%2fillinois-adopts-expansive-receivership-1217156%2f&c=13170139707513117141&mkt=en-us"
+    },
     {
       "date": "2026-12-27",
       "type": "new_headline",
@@ -4861,48 +4903,6 @@
       "new_value": "90+ Days / Matured Default",
       "severity": 4,
       "source_url": "https://www.sec.gov/Archives/edgar/data/1695154/000188852426021081/0001888524-26-021081-index.htm"
-    },
-    {
-      "date": "2026-12-20",
-      "type": "new_property",
-      "property_id": "cmbs_8bad197dad39",
-      "title": "Starburst Apartments (+1 props)",
-      "location": "Austin, TX",
-      "property_type": "Multifamily",
-      "loan_balance": 35000000.0,
-      "summary": "Added to tracker: 90+ Days / Matured Default ($35.0M loan)",
-      "old_value": "Not Tracked",
-      "new_value": "90+ Days / Matured Default",
-      "severity": 4,
-      "source_url": "https://www.sec.gov/Archives/edgar/data/1982178/000188852426021229/0001888524-26-021229-index.htm"
-    },
-    {
-      "date": "2026-12-20",
-      "type": "new_property",
-      "property_id": "cmbs_a3a6a14205b0",
-      "title": "Central Tower Office",
-      "location": "San Francisco, CA",
-      "property_type": "Office",
-      "loan_balance": 34300000.0,
-      "summary": "Added to tracker: 90+ Days / Matured Default ($34.3M loan)",
-      "old_value": "Not Tracked",
-      "new_value": "90+ Days / Matured Default",
-      "severity": 4,
-      "source_url": "https://www.sec.gov/Archives/edgar/data/1775756/000188852426021152/0001888524-26-021152-index.htm"
-    },
-    {
-      "date": "2026-12-20",
-      "type": "new_property",
-      "property_id": "cmbs_9ac47fdab0ca",
-      "title": "Hilton Cincinnati Netherland Plaza",
-      "location": "Cincinnati, OH",
-      "property_type": "Hotel / Lodging",
-      "loan_balance": 33103314.48,
-      "summary": "Added to tracker: 90+ Days / Matured Default ($33.1M loan)",
-      "old_value": "Not Tracked",
-      "new_value": "90+ Days / Matured Default",
-      "severity": 4,
-      "source_url": "https://www.sec.gov/Archives/edgar/data/1790013/000188852426021123/0001888524-26-021123-index.htm"
     }
   ]
 }
