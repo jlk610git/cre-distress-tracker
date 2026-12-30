@@ -1,9 +1,51 @@
 {
-  "updated_at": "2026-12-29T04:33:32Z",
-  "run_date": "2026-12-29",
-  "today_count": 263,
+  "updated_at": "2026-12-30T03:15:01Z",
+  "run_date": "2026-12-30",
+  "today_count": 3,
   "total_count": 350,
   "changes": [
+    {
+      "date": "2026-12-30",
+      "type": "new_headline",
+      "property_id": "news_8073fb0fe817",
+      "title": "West Loop office tower with 81% occupancy faces $310M foreclosure",
+      "location": "Nationwide",
+      "property_type": "Foreclosure",
+      "loan_balance": 310000000.0,
+      "summary": "[Office Foreclosure] Third Millennium Group is staring down the barrel of nine-figure foreclosure despite strong leasing revenue and occupancy at its 31-story West Loop property. A ",
+      "old_value": "News Wire",
+      "new_value": "Foreclosure",
+      "severity": 3,
+      "source_url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b34779c28304ba0a2d25f11415ecebb&url=https%3a%2f%2ffinance.yahoo.com%2freal-estate%2farticles%2fwest-loop-office-tower-81-193000468.html&c=7124625875487352545&mkt=en-us"
+    },
+    {
+      "date": "2026-12-30",
+      "type": "new_headline",
+      "property_id": "news_c1755d3657d1",
+      "title": "Zom Affiliate Lands $84M for Second Miami-Dade Rental Near Ludlam Trail",
+      "location": "Miami, FL",
+      "property_type": "Bankruptcy",
+      "loan_balance": 84000000.0,
+      "summary": "[Commercial Observer] A joint venture led by Greg West\u2019s Zom Living nabbed $84 million to build another multifamily development near the Ludlam Trail in Miami-Dade County, after a se",
+      "old_value": "News Wire",
+      "new_value": "Bankruptcy",
+      "severity": 3,
+      "source_url": "https://commercialobserver.com/2026/12/zom-living-miline-ii-ludlam-trail-miami/"
+    },
+    {
+      "date": "2026-12-30",
+      "type": "new_headline",
+      "property_id": "news_eea23344f325",
+      "title": "Las Vegas Is the Healthiest CMBS Hotel Market; Los Angeles Struggles",
+      "location": "Los Angeles, CA",
+      "property_type": "Special Servicing",
+      "loan_balance": null,
+      "summary": "[TreppTalk] AAA projects 121.46 million Americans will have travelled this holiday season. Some will stay with family, and others at a hotel backed by commercial mortgage-b",
+      "old_value": "News Wire",
+      "new_value": "Special Servicing",
+      "severity": 3,
+      "source_url": "https://www.trepp.com/trepptalk/las-vegas-healthiest-cmbs-hotel-market-los-angeles-struggles"
+    },
     {
       "date": "2026-12-29",
       "type": "status_escalation",
@@ -4861,48 +4903,6 @@
       "new_value": "Foreclosure",
       "severity": 5,
       "source_url": "https://www.sec.gov/Archives/edgar/data/2004982/000188852426022839/0001888524-26-022839-index.htm"
-    },
-    {
-      "date": "2026-12-24",
-      "type": "new_property",
-      "property_id": "cmbs_a18398a001dd",
-      "title": "Tesla Long Beach",
-      "location": "Long Beach, CA",
-      "property_type": "Retail",
-      "loan_balance": 16500000.0,
-      "summary": "Added to tracker: Foreclosure ($16.5M loan)",
-      "old_value": "Not Tracked",
-      "new_value": "Foreclosure",
-      "severity": 5,
-      "source_url": "https://www.sec.gov/Archives/edgar/data/1961629/000188852426022860/0001888524-26-022860-index.htm"
-    },
-    {
-      "date": "2026-12-24",
-      "type": "new_property",
-      "property_id": "cmbs_c52bed2be4cb",
-      "title": "Kona Crossroads",
-      "location": "Kailua-Kona, HI",
-      "property_type": "Retail",
-      "loan_balance": 15466497.69,
-      "summary": "Added to tracker: Foreclosure ($15.5M loan)",
-      "old_value": "Not Tracked",
-      "new_value": "Foreclosure",
-      "severity": 5,
-      "source_url": "https://www.sec.gov/Archives/edgar/data/1702745/000188852426022819/0001888524-26-022819-index.htm"
-    },
-    {
-      "date": "2026-12-24",
-      "type": "new_property",
-      "property_id": "cmbs_f7af5a16a99b",
-      "title": "2857 West 8th Street",
-      "location": "Brooklyn, NY",
-      "property_type": "Mixed-Use",
-      "loan_balance": 14300000.0,
-      "summary": "Added to tracker: Foreclosure ($14.3M loan)",
-      "old_value": "Not Tracked",
-      "new_value": "Foreclosure",
-      "severity": 5,
-      "source_url": "https://www.sec.gov/Archives/edgar/data/1735733/000188852426022803/0001888524-26-022803-index.htm"
     }
   ]
 }
