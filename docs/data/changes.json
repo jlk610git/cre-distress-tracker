@@ -1,9 +1,23 @@
 {
-  "updated_at": "2027-01-01T03:31:33Z",
-  "run_date": "2027-01-01",
-  "today_count": 262,
+  "updated_at": "2027-01-02T03:05:17Z",
+  "run_date": "2027-01-02",
+  "today_count": 1,
   "total_count": 350,
   "changes": [
+    {
+      "date": "2027-01-02",
+      "type": "new_headline",
+      "property_id": "news_bcd8cd65619c",
+      "title": "State Court Receivership Did Not Prevent Bankruptcy Filing",
+      "location": "Nationwide",
+      "property_type": "Receivership",
+      "loan_balance": null,
+      "summary": "[CRE Receivership] Today we continue to review situations involving distressed commercial real estate. There has been a lot of press recently about huge institutional real estate ",
+      "old_value": "News Wire",
+      "new_value": "Receivership",
+      "severity": 3,
+      "source_url": "http://www.bing.com/news/apiclick.aspx?ref=FexRss&aid=&tid=6b3869b70ffa4466937e4ec2efb4df18&url=https%3a%2f%2fwww.law.com%2fdelbizcourt%2f2024%2f06%2f03%2fstate-court-receivership-did-not-prevent-bankruptcy-filing%2f&c=818027272165608963&mkt=en-us"
+    },
     {
       "date": "2027-01-01",
       "type": "new_property",
@@ -4889,20 +4903,6 @@
       "new_value": "Special Servicing",
       "severity": 3,
       "source_url": "https://www.sec.gov/Archives/edgar/data/2057363/000162829726001139/0001628297-26-001139-index.htm"
-    },
-    {
-      "date": "2026-12-31",
-      "type": "new_property",
-      "property_id": "cmbs_4ba85b60ce22",
-      "title": "SPRINGHILL SUITES MOAB",
-      "location": "Moab, UT",
-      "property_type": "Hotel / Lodging",
-      "loan_balance": 13915235.28,
-      "summary": "Added to tracker: Special Servicing ($13.9M loan)",
-      "old_value": "Not Tracked",
-      "new_value": "Special Servicing",
-      "severity": 3,
-      "source_url": "https://www.sec.gov/Archives/edgar/data/1787490/000188852426023989/0001888524-26-023989-index.htm"
     }
   ]
 }
